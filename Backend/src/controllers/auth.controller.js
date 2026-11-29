@@ -8,32 +8,8 @@ import {
 } from "../utils/generateToken.js";
 import authService, { hashRefreshToken } from "../services/auth.service.js";
 import { sendEmail } from "../services/email.service.js";
-
-/**
- * Format standard authenticated user payload matching frontend expectations
- */
-const formatAuthResponse = (user, accessToken, refreshToken) => ({
-  success: true,
-  token: accessToken,
-  accessToken,
-  refreshToken,
-  user: {
-    id: user._id,
-    _id: user._id,
-    name: user.name,
-    username: user.username,
-    email: user.email,
-    role: user.role,
-    jobTitle: user.jobTitle,
-    avatar: user.avatar,
-    phone: user.phone,
-    bio: user.bio,
-    location: user.location,
-    timezone: user.timezone,
-    twoFactorEnabled: user.twoFactorEnabled,
-    isEmailVerified: user.isEmailVerified,
-  },
-});
+import { forgotPasswordTemplate } from "../templates/accountStatus.template.js";
+import { formatAuthResponse } from "../utils/authResponse.util.js";
 
 /**
  * @desc    Register a new user
@@ -180,6 +156,7 @@ export const logoutUser = async (req, res) => {
         }
       } catch (err) {
         // Access token might be expired; proceed to check refresh token
+        console.debug?.("logoutUser access token verification skipped:", err.message);
       }
     }
 
@@ -194,6 +171,7 @@ export const logoutUser = async (req, res) => {
         }
       } catch (err) {
         // Refresh token may be expired/malformed
+        console.debug?.("logoutUser refresh token verification skipped:", err.message);
       }
     }
 
@@ -296,17 +274,7 @@ export const forgotPassword = async (req, res) => {
     await sendEmail({
       to: user.email,
       subject: "Password Reset Request - AgentraZira",
-      html: `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px;">
-          <h2>Password Reset Request</h2>
-          <p>Hello ${user.name || "User"},</p>
-          <p>You requested a password reset for your AgentraZira account. Click the button below to reset your password. This link is valid for 15 minutes.</p>
-          <div style="margin: 24px 0;">
-            <a href="${resetUrl}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block;">Reset Password</a>
-          </div>
-          <p style="color: #64748b; font-size: 14px;">If you did not request this, please ignore this email.</p>
-        </div>
-      `,
+      html: forgotPasswordTemplate({ name: user.name, resetUrl }),
     }).catch((err) => console.error("Password reset email delivery error:", err.message));
 
     // Password reset token disclosure fix: Never return resetToken or resetUrl in HTTP response in any environment

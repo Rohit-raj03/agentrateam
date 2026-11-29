@@ -3,7 +3,7 @@ import { UploadCloud, HardDrive, ShieldCheck, Loader2 } from "lucide-react";
 import { Card } from "../../../shared/components/ui/Card.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { ProgressBar } from "../../../shared/components/ui/ProgressBar.jsx";
-import toast from "react-hot-toast";
+import { showToast } from "../../../shared/utils/toast.js";
 
 /**
  * Feature Component: FileStorageOverview
@@ -134,7 +134,7 @@ export const FileStorageOverview = ({
       <div className="mt-5">
         <Button
           onClick={() =>
-            toast.success(
+            showToast.success(
               "Storage upgrade plan inquiry logged! A team member will assist you shortly.",
             )
           }

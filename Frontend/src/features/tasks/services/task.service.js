@@ -5,7 +5,7 @@ export const taskService = {
   getTasks: async (params) => apiClient.get("/tasks", params),
   getProjectTasks: async (projectId, params) =>
     apiClient.get(`/projects/${projectId}/tasks`, params),
-  getTaskById: async (id) => apiClient.get(`/tasks/${id}`),
+  getTaskById: async (id, config) => apiClient.get(`/tasks/${id}`, undefined, config),
   createTask: async (data) => {
     const payload = data?.subtasks
       ? { ...data, subtasks: sanitizeSubtasks(data.subtasks) }
@@ -65,8 +65,8 @@ export const taskService = {
     apiClient.delete(`/tasks/${id}`, typeof reason === "string" ? { reason } : reason),
   toggleSubtask: async (taskId, subtaskId) =>
     apiClient.patch(`/tasks/${taskId}/subtasks/${subtaskId}`),
-  getTaskComments: async (taskId) =>
-    apiClient.get(`/tasks/${taskId}/comments`),
+  getTaskComments: async (taskId, config) =>
+    apiClient.get(`/tasks/${taskId}/comments`, undefined, config),
   createTaskComment: async (taskId, data) =>
     apiClient.post(`/tasks/${taskId}/comments`, data),
   deleteTaskComment: async (taskId, commentId) =>

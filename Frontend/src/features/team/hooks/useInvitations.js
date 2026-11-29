@@ -59,7 +59,9 @@ export function useInvitations(options = {}) {
         );
         // If invitation document was saved but email dispatch failed (HTTP 502),
         // refresh list so administrator can immediately see and resend it
-        if (err.response?.status === 502 || err.response?.data?.data) {
+        const status = err?.status ?? err?.response?.status;
+        const payload = err?.data ?? err?.response?.data;
+        if (status === 502 || payload?.data) {
           await fetchInvitations();
         }
         throw err;

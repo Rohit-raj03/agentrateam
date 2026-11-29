@@ -81,7 +81,7 @@ export function useProjects(options = {}) {
 
   useEffect(() => {
     if (autoFetch) {
-      fetchProjects();
+      fetchProjects().catch(() => {});
     }
   }, [autoFetch, fetchProjects]);
 
@@ -165,17 +165,10 @@ export function useProjects(options = {}) {
 
   const handleAddProject = async (data) => {
     const projectPromise = (async () => {
-      try {
-        const res = await projectService.createProject(data);
-        const created = res?.project || res?.data || data;
-        dispatch(addProjectAction(created));
-        return created;
-      } catch (err) {
-        // Fall back to local dispatch if server is offline
-        const localProject = { ...data, id: `p-${Date.now()}` };
-        dispatch(addProjectAction(localProject));
-        return localProject;
-      }
+      const res = await projectService.createProject(data);
+      const created = res?.project || res?.data || data;
+      dispatch(addProjectAction(created));
+      return created;
     })();
 
     return showToast.promise(projectPromise, {
@@ -250,7 +243,8 @@ export function useProjects(options = {}) {
         dispatch(tagMemberAction({ projectId, member, projectRole, role }));
       }
     } catch (err) {
-      dispatch(tagMemberAction({ projectId, member, projectRole, role }));
+      showToast.error(err, "Failed to add member to project");
+      throw err;
     }
   };
 
@@ -267,8 +261,10 @@ export function useProjects(options = {}) {
       } else {
         dispatch(untagMemberAction({ projectId, memberId }));
       }
+      return true;
     } catch (err) {
-      dispatch(untagMemberAction({ projectId, memberId }));
+      showToast.error(err, "Failed to remove member from project");
+      return false;
     }
   };
 
@@ -293,9 +289,8 @@ export function useProjects(options = {}) {
         );
       }
     } catch (err) {
-      dispatch(
-        updateMemberRoleAction({ projectId, memberId, role, projectRole, tags })
-      );
+      showToast.error(err, "Failed to update member role");
+      throw err;
     }
   };
 

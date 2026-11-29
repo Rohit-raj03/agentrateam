@@ -7,8 +7,6 @@ import {
   Filter,
   Search,
   RotateCcw,
-  SlidersHorizontal,
-  X,
 } from "lucide-react";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 

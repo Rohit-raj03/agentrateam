@@ -11,9 +11,13 @@ export const TeamPage = () => {
   const { members, inviteMember } = useTeam();
   const [isOpen, setIsOpen] = useState(false);
 
-  const handleInvite = (data) => {
-    inviteMember(data);
-    setIsOpen(false);
+  const handleInvite = async (data) => {
+    try {
+      await inviteMember(data);
+      setIsOpen(false);
+    } catch {
+      // Error toast is already displayed by useTeam
+    }
   };
 
   return (

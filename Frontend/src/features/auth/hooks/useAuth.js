@@ -8,6 +8,7 @@ import {
   updateUserProfile,
   clearError,
   setCredentials,
+  setAuthChecked,
   logout as logoutAction,
 } from '../store/authSlice.js';
 import { authService } from '../services/auth.service.js';
@@ -17,10 +18,11 @@ import { clearTeamCache } from '../../team/hooks/useTeam.js';
 import { clearNotificationsCache } from '../../notifications/hooks/useNotifications.js';
 import { clearTasksCache } from '../../tasks/hooks/useTasks.js';
 import { clearProjectsCache } from '../../projects/hooks/useProjects.js';
+import { clearAdminCache } from '../../admin/hooks/useAdminData.js';
 
 export function useAuth() {
   const dispatch = useDispatch();
-  const { user, token, isAuthenticated, loading, error } = useSelector((state) => state.auth);
+  const { user, token, isAuthenticated, authChecked, loading, error } = useSelector((state) => state.auth);
 
   const runAuthFlow = useCallback(
     async ({
@@ -111,6 +113,8 @@ export function useAuth() {
         dispatch(logoutAction());
       }
       return null;
+    } finally {
+      dispatch(setAuthChecked());
     }
   }, [dispatch, token]);
 
@@ -133,6 +137,7 @@ export function useAuth() {
       clearNotificationsCache();
       clearTasksCache();
       clearProjectsCache();
+      clearAdminCache();
       showToast.auth.logoutSuccess();
     }
   }, [dispatch]);
@@ -141,6 +146,7 @@ export function useAuth() {
     user,
     token,
     isAuthenticated,
+    authChecked,
     loading,
     error,
     login,

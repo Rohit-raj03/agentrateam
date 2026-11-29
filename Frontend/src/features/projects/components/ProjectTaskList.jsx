@@ -1,13 +1,8 @@
 import React, { useState, useMemo } from "react";
 import {
-  CheckCircle2,
-  Clock,
   Calendar,
   Plus,
   ListTodo,
-  Tag,
-  Paperclip,
-  Check,
 } from "lucide-react";
 import { Badge } from "../../../shared/components/ui/Badge.jsx";
 import { EmptyState } from "../../../shared/components/ui/EmptyState.jsx";
@@ -98,7 +93,15 @@ export const ProjectTaskList = ({
           {filteredTasks.map((task) => (
             <div
               key={task.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onTaskClick?.(task)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onTaskClick?.(task);
+                }
+              }}
               className="p-4 hover:bg-slate-50/70 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
             >
               <div className="space-y-1 min-w-0 flex-1">

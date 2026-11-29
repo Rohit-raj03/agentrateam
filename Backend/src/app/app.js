@@ -33,7 +33,7 @@ const isProduction =
 // Configure allowed origins based on CLIENT_URL from config and localhost in dev
 const allowedOrigins = [
   config.CLIENT_URL?.replace(/\/+$/, ""),
-  ...(!isProduction ? ["http://localhost:5173"] : []),
+  ...(!isProduction ? [config.LOCAL_CLIENT_URL || "http://localhost:5173"] : []),
 ].filter(Boolean);
 
 const uniqueAllowedOrigins = [...new Set(allowedOrigins)];

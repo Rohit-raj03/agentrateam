@@ -12,6 +12,7 @@ import { MentionRenderer } from "./MentionRenderer.jsx";
 import { taskService } from "../services/task.service.js";
 import { formatDate } from "../../../shared/utils/formatDate.js";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
+import { ConfirmationModal } from "../../../shared/components/ui/ConfirmationModal.jsx";
 
 /**
  * Feature Component: TaskComments
@@ -23,6 +24,7 @@ export const TaskComments = ({ taskId, projectMembers = [] }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [isClearing, setIsClearing] = useState(false);
+  const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [commentText, setCommentText] = useState("");
   const [mentionsList, setMentionsList] = useState([]);
@@ -31,15 +33,19 @@ export const TaskComments = ({ taskId, projectMembers = [] }) => {
   // Fetch comments for this task
   useEffect(() => {
     let isMounted = true;
+    const controller = new AbortController();
     const fetchComments = async () => {
       if (!taskId) return;
       try {
         setLoading(true);
-        const res = await taskService.getTaskComments(taskId);
+        const res = await taskService.getTaskComments(taskId, {
+          signal: controller.signal,
+        });
         if (isMounted && res?.comments) {
           setComments(res.comments);
         }
       } catch (err) {
+        if (err?.name === "CanceledError" || err?.code === "ERR_CANCELED") return;
         console.warn("Could not load comments from server:", err.message);
       } finally {
         if (isMounted) setLoading(false);
@@ -49,6 +55,7 @@ export const TaskComments = ({ taskId, projectMembers = [] }) => {
     fetchComments();
     return () => {
       isMounted = false;
+      controller.abort();
     };
   }, [taskId]);
 
@@ -88,30 +95,26 @@ export const TaskComments = ({ taskId, projectMembers = [] }) => {
       await taskService.deleteTaskComment(taskId, commentId);
       setComments((prev) => prev.filter((c) => (c.id || c._id) !== commentId));
     } catch (err) {
-      console.warn("Error deleting comment:", err.message);
-      // Fallback optimistic update
-      setComments((prev) => prev.filter((c) => (c.id || c._id) !== commentId));
+      setError(err?.message || "Failed to delete comment");
     } finally {
       setDeletingId(null);
     }
   };
 
-  const handleClearAll = async (e) => {
+  const handleClearAll = (e) => {
     e?.stopPropagation();
     if (!comments.length || isClearing) return;
+    setIsClearConfirmOpen(true);
+  };
 
-    const confirmed = window.confirm(
-      "Are you sure you want to delete all discussion activity from this task?"
-    );
-    if (!confirmed) return;
-
+  const confirmClearAll = async () => {
     try {
       setIsClearing(true);
       await taskService.clearTaskComments(taskId);
       setComments([]);
+      setIsClearConfirmOpen(false);
     } catch (err) {
-      console.warn("Error clearing comments:", err.message);
-      setComments([]);
+      setError(err?.message || "Failed to clear comments");
     } finally {
       setIsClearing(false);
     }
@@ -273,6 +276,16 @@ export const TaskComments = ({ taskId, projectMembers = [] }) => {
           </form>
         </>
       )}
+
+      <ConfirmationModal
+        isOpen={isClearConfirmOpen}
+        onClose={() => !isClearing && setIsClearConfirmOpen(false)}
+        onConfirm={confirmClearAll}
+        title="Clear All Comments?"
+        message="Are you sure you want to delete all discussion activity from this task?"
+        confirmLabel="Clear All"
+        isLoading={isClearing}
+      />
     </div>
   );
 };

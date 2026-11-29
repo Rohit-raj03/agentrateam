@@ -21,12 +21,13 @@ export function useTask(id) {
 
   useEffect(() => {
     if (!reduxTask && id) {
+      const controller = new AbortController();
       let isMounted = true;
       setLoading(true);
       setError(null);
 
       taskService
-        .getTaskById(id)
+        .getTaskById(id, { signal: controller.signal })
         .then((res) => {
           if (!isMounted) return;
           const serverTask = res?.task || res?.data || res;
@@ -36,7 +37,7 @@ export function useTask(id) {
           }
         })
         .catch((err) => {
-          if (!isMounted) return;
+          if (!isMounted || err?.name === "CanceledError" || err?.code === "ERR_CANCELED") return;
           setError(err.message || "Failed to fetch task");
         })
         .finally(() => {
@@ -45,6 +46,7 @@ export function useTask(id) {
 
       return () => {
         isMounted = false;
+        controller.abort();
       };
     }
   }, [id, reduxTask, dispatch]);

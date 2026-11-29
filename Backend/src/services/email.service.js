@@ -6,8 +6,8 @@ import config from "../config/config.js";
  */
 const getSmtpConfig = () => {
   const host = config.SMTP_HOST;
-  const port = Number(config.SMTP_PORT);
-  const secure = config.SMTP_SECURE;
+  const port = Number(config.SMTP_PORT) || 587;
+  const secure = Boolean(config.SMTP_SECURE);
   const user = config.SMTP_EMAIL;
   const pass = config.SMTP_APP_PASSWORD;
 
@@ -103,6 +103,12 @@ export const sendEmail = async ({ to, subject, html, text }) => {
   }
 
   const senderEmail = config.SMTP_EMAIL;
+  if (!senderEmail) {
+    const errorMsg = "Sender email (SMTP_EMAIL / SMTP_USER) is not configured.";
+    console.error(`[Email Service Error] ${errorMsg}`);
+    return { success: false, messageId: null, error: errorMsg };
+  }
+
   const from = `"AgentraZira" <${senderEmail}>`;
 
   try {
@@ -121,7 +127,7 @@ export const sendEmail = async ({ to, subject, html, text }) => {
   } catch (error) {
     // Mask sensitive details (passwords, tokens, keys) in error logging
     const maskedMessage = (error.message || "").replace(
-      /(password|pass|secret|key)=\S+/gi,
+      /(password|pass|secret|key|auth)=\S+/gi,
       "$1=***",
     );
     console.error(

@@ -109,11 +109,16 @@ const finalizeUserSession = async (user, cleanEmail) => {
  */
 const checkIsUserInvited = async (email) => {
   if (mongoose.connection?.readyState !== 1) return false;
-  const existingInvitation = await Invitation.findOne({
-    email,
-    status: { $in: ["pending", "accepted"] },
-  }).catch(() => null);
-  return Boolean(existingInvitation);
+  try {
+    const existingInvitation = await Invitation.findOne({
+      email,
+      status: { $in: ["pending", "accepted"] },
+    });
+    return Boolean(existingInvitation);
+  } catch (err) {
+    console.warn("checkIsUserInvited query failed:", err.message);
+    return false;
+  }
 };
 
 /**

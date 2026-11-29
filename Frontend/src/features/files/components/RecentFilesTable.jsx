@@ -261,7 +261,7 @@ export const RecentFilesTable = ({
               ? "No uploaded assets currently match this folder category. Clear the filter to view all project files."
               : "Attach deliverables, documents, and screenshots inside any project or task to track and download them here."
           }
-          actionLabel={selectedFolder ? "Clear Filter" : undefined}
+          actionText={selectedFolder ? "Clear Filter" : undefined}
           onAction={selectedFolder ? onClearFilter : undefined}
         />
       )}

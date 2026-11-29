@@ -7,6 +7,7 @@ import { clearTeamCache } from '../../features/team/hooks/useTeam.js';
 import { clearNotificationsCache } from '../../features/notifications/hooks/useNotifications.js';
 import { clearTasksCache } from '../../features/tasks/hooks/useTasks.js';
 import { clearProjectsCache } from '../../features/projects/hooks/useProjects.js';
+import { clearAdminCache } from '../../features/admin/hooks/useAdminData.js';
 
 const axiosInstance = axios.create({
   baseURL: env.API_BASE_URL,
@@ -43,6 +44,7 @@ const handleSessionTermination = () => {
     clearNotificationsCache();
     clearTasksCache();
     clearProjectsCache();
+    clearAdminCache();
   } catch (e) {
     console.error('Failed to dispatch logout on 401:', e);
   }

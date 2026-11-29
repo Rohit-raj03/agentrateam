@@ -4,7 +4,13 @@ import UserModel from "../models/user.model.js";
 import TaskModel from "../models/task.model.js";
 import CommentModel from "../models/comment.model.js";
 import NotificationModel from "../models/notification.model.js";
+import { safeCleanupFile } from "../services/imagekit.service.js";
 import { escapeRegex } from "../utils/regex.util.js";
+import { parsePagination } from "../utils/controller.util.js";
+import {
+  normalizeMemberTags,
+  normalizeProjectRole,
+} from "../utils/projectMember.util.js";
 import {
   canViewProject,
   canManageProject,
@@ -123,32 +129,10 @@ export const createProject = async (req, res) => {
         const existingUsers = await UserModel.find({ _id: { $in: uniqueIds } }).select("_id");
         const existingUserSet = new Set(existingUsers.map((u) => u._id.toString()));
 
-        const validProjectRoles = ["Owner", "Admin", "Member", "Viewer"];
-
         for (const [userIdStr, m] of memberMap.entries()) {
           if (existingUserSet.has(userIdStr)) {
-            const memberTags =
-              Array.isArray(m.tags) && m.tags.length > 0
-                ? m.tags
-                : Array.isArray(m.projectRoles) && m.projectRoles.length > 0
-                ? m.projectRoles
-                : Array.isArray(m.projectRole) && m.projectRole.length > 0
-                ? m.projectRole
-                : typeof m.projectRole === "string" && m.projectRole.includes(",")
-                ? m.projectRole
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                : m.projectRole
-                ? [m.projectRole]
-                : ["Contributor"];
-
-            const matchedRole = m.role
-              ? validProjectRoles.find(
-                  (r) => r.toLowerCase() === String(m.role).toLowerCase().trim()
-                )
-              : null;
-            let assignedRole = matchedRole || m.role || "Member";
+            const memberTags = normalizeMemberTags(m);
+            let assignedRole = normalizeProjectRole(m.role, "Member");
 
             // Non-platform-admins cannot assign Owner role to other members during project creation
             if (
@@ -268,11 +252,7 @@ export const getProjects = async (req, res) => {
     if (sort === "progress") sortOption = { progress: -1 };
 
     // PERF-03: Paginate list query with sensible boundaries
-    const pageNum = Math.max(1, parseInt(page) || 1);
-    const limitNum =
-      req.query.limit !== undefined || req.query.page !== undefined
-        ? Math.min(100, Math.max(1, parseInt(limit) || 20))
-        : 100;
+    const { pageNum, limitNum, skip } = parsePagination(req.query);
 
     const [total, projects] = await Promise.all([
       ProjectModel.countDocuments(query),
@@ -281,7 +261,7 @@ export const getProjects = async (req, res) => {
         .populate("owner", "name email avatar username jobTitle")
         .populate("members.user", "name email avatar username jobTitle")
         .sort(sortOption)
-        .skip((pageNum - 1) * limitNum)
+        .skip(skip)
         .limit(limitNum),
     ]);
 
@@ -615,10 +595,39 @@ export const deleteProject = async (req, res) => {
       });
     }
 
-    // Delete all connected tasks and comments
-    await TaskModel.deleteMany({ project: projectId });
-    await CommentModel.deleteMany({ project: projectId });
+    // Collect attachment & cover fileIds before cascade deleting
+    const projectTasks = await TaskModel.find({ project: projectId }).select("attachments.fileId");
+    const attachmentFileIds = [
+      ...new Set(
+        (projectTasks || [])
+          .flatMap((t) => t.attachments || [])
+          .map((a) => a?.fileId)
+          .filter(Boolean)
+      ),
+    ];
+
+    // Delete all connected tasks, comments, notifications, and the project
+    await Promise.all([
+      TaskModel.deleteMany({ project: projectId }),
+      CommentModel.deleteMany({ project: projectId }),
+      NotificationModel.deleteMany({ relatedProject: projectId }),
+    ]);
     await ProjectModel.findByIdAndDelete(projectId);
+
+    // Clean up project cover and unreferenced task attachments in ImageKit
+    if (project.coverImageFileId) {
+      await safeCleanupFile(project.coverImageFileId);
+    }
+    for (const fileId of attachmentFileIds) {
+      try {
+        const refCount = await TaskModel.countDocuments({ "attachments.fileId": fileId });
+        if (refCount === 0) {
+          await safeCleanupFile(fileId);
+        }
+      } catch (cleanupErr) {
+        console.warn(`Could not delete attachment ${fileId} on project delete:`, cleanupErr.message);
+      }
+    }
 
     return res.status(200).json({
       success: true,

@@ -1,5 +1,5 @@
 import React from "react";
-import { Play, Clock, FolderKanban, MessageSquare, CheckCircle2, AlertCircle } from "lucide-react";
+import { Play, Clock, FolderKanban, MessageSquare, CheckCircle2 } from "lucide-react";
 import { Card } from "../../../shared/components/ui/Card.jsx";
 import { Badge } from "../../../shared/components/ui/Badge.jsx";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";

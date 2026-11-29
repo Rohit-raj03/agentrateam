@@ -278,8 +278,8 @@ export const CreateTaskForm = ({
       } catch (err) {
         console.error("Task submission error:", err);
         setServerError(
-          err.response?.data?.message ||
-            err.message ||
+          err?.message ||
+            err?.response?.data?.message ||
             "Failed to save task. Please verify your permissions and input.",
         );
       } finally {

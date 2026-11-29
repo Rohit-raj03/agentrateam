@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { teamService } from "../services/team.service.js";
+import { showToast } from "../../../shared/utils/toast.js";
 
 let sharedMembersList = [];
 const listeners = new Set();
@@ -85,7 +86,7 @@ export function useTeam(options = {}) {
   useEffect(() => {
     listeners.add(setMembers);
     if (autoFetch) {
-      fetchLiveUsers();
+      fetchLiveUsers().catch(() => {});
     }
 
     return () => {
@@ -93,17 +94,19 @@ export function useTeam(options = {}) {
     };
   }, [autoFetch, fetchLiveUsers]);
 
-  // Support inviting a member via backend or instant addition
+  // Invite a team member via backend API
   const inviteMember = async (newMember) => {
     try {
       const res = await teamService.inviteMember(newMember);
       const invited = res?.user || res?.data;
       if (invited) {
         const mapped = {
-          id: invited._id || invited.id,
+          id: invited._id || invited.id || `invited-${Date.now()}`,
           _id: invited._id || invited.id,
-          name: invited.name,
-          username: invited.username || (invited.email ? invited.email.split("@")[0] : ""),
+          name: invited.name || newMember.name,
+          username:
+            invited.username ||
+            (invited.email ? invited.email.split("@")[0] : ""),
           email: invited.email,
           role: invited.jobTitle || invited.role || "Team Member",
           avatar: invited.avatar || null,
@@ -112,23 +115,13 @@ export function useTeam(options = {}) {
         };
         sharedMembersList = [mapped, ...sharedMembersList];
         notifyListeners();
+        showToast.success(`Invitation sent to ${invited.email || newMember.email}`);
         return mapped;
       }
+      return res;
     } catch (err) {
-      // Create local optimistically if backend invite endpoint is mock
-      const optimistic = {
-        id: `u-${Date.now()}`,
-        name: newMember.name,
-        username: newMember.username || newMember.name.toLowerCase().replace(/\s+/g, ""),
-        email: newMember.email,
-        role: newMember.role || "Contributor",
-        avatar: null,
-        status: "online",
-        department: "Engineering",
-      };
-      sharedMembersList = [optimistic, ...sharedMembersList];
-      notifyListeners();
-      return optimistic;
+      showToast.error(err, "Failed to invite team member");
+      throw err;
     }
   };
 

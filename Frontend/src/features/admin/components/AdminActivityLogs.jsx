@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Search, Clock } from 'lucide-react';
+import { Avatar } from '../../../shared/components/ui/Avatar.jsx';
 
 
 /**
@@ -81,10 +82,10 @@ export const AdminActivityLogs = ({ logs = [] }) => {
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-2xl bg-slate-50/60 hover:bg-slate-50 transition-colors">
                   <div className="flex items-center gap-3 min-w-0">
-                    <img
-                      src={log.avatar}
-                      alt={log.user}
-                      className="w-8 h-8 rounded-full object-cover ring-1 ring-slate-100 shrink-0"
+                    <Avatar
+                      src={log.userAvatar || log.avatar}
+                      name={log.user}
+                      size="sm"
                     />
 
                     <div className="text-xs">

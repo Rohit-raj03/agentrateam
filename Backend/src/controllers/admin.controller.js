@@ -6,11 +6,13 @@ import { createInvitation } from "../services/invitation.service.js";
 import {
   accountApprovedTemplate,
   accountDeactivatedTemplate,
+  accountDetailsUpdatedTemplate,
   accountRevokedTemplate,
   roleUpdatedTemplate,
 } from "../templates/accountStatus.template.js";
 import config from "../config/config.js";
 import { escapeRegex } from "../utils/regex.util.js";
+import { parsePagination } from "../utils/controller.util.js";
 
 const VALID_ADMIN_ROLES = ["admin", "manager", "member"];
 const isSelfAccount = (targetId, currentUserId) =>
@@ -100,18 +102,14 @@ export const getAllAdminUsers = async (req, res) => {
     }
 
     // PERF-03: Paginate list query with sensible boundaries
-    const pageNum = Math.max(1, parseInt(page) || 1);
-    const limitNum =
-      req.query.limit !== undefined || req.query.page !== undefined
-        ? Math.min(100, Math.max(1, parseInt(limit) || 20))
-        : 100;
+    const { pageNum, limitNum, skip } = parsePagination(req.query);
 
     const [total, users] = await Promise.all([
       UserModel.countDocuments(query),
       UserModel.find(query)
         .select("-password")
         .sort({ createdAt: -1 })
-        .skip((pageNum - 1) * limitNum)
+        .skip(skip)
         .limit(limitNum),
     ]);
 
@@ -407,7 +405,7 @@ export const updateUserDetails = async (req, res) => {
             email: user.email,
             role: user.role,
             department: user.department,
-            responsibility: user.responsibility,
+            jobProfile: user.responsibility,
             jobTitle: user.jobTitle,
           },
         }
@@ -416,68 +414,28 @@ export const updateUserDetails = async (req, res) => {
       console.error("Error updating linked invitation:", invErr.message);
     }
 
-    // If changes were made, trigger notification email
+    // If changes were made, trigger notification email concurrently
     if (changes.length > 0) {
       const clientBaseUrl = config.CLIENT_URL;
-
-      const changesRowsHtml = changes
-        .map(
-          (c) => `
-          <tr style="border-bottom: 1px solid #e2e8f0;">
-            <td style="padding: 10px 14px; font-weight: 600; color: #334155;">${c.label}</td>
-            <td style="padding: 10px 14px; color: #64748b; text-decoration: line-through;">${c.oldValue}</td>
-            <td style="padding: 10px 14px; font-weight: 600; color: #2563eb;">${c.newValue}</td>
-          </tr>`
-        )
-        .join("");
-
       const emailSubject = "Your AgentraZira account details have been updated";
-      const emailHtml = `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px;">
-          <div style="margin-bottom: 20px;">
-            <h2 style="color: #0f172a; margin-top: 0; font-size: 20px;">Hello ${user.name},</h2>
-            <p style="color: #475569; font-size: 14px; line-height: 1.5;">
-              An administrator has updated your profile credentials, role permissions, or department responsibility on <strong>AgentraZira</strong>.
-            </p>
-          </div>
-
-          <div style="margin-bottom: 24px; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
-            <table style="width: 100%; border-collapse: collapse; font-size: 13px; text-align: left;">
-              <thead>
-                <tr style="background-color: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-                  <th style="padding: 10px 14px; color: #475569; font-weight: 700;">Attribute</th>
-                  <th style="padding: 10px 14px; color: #475569; font-weight: 700;">Previous</th>
-                  <th style="padding: 10px 14px; color: #475569; font-weight: 700;">Updated To</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${changesRowsHtml}
-              </tbody>
-            </table>
-          </div>
-
-          <div style="margin: 24px 0;">
-            <a href="${clientBaseUrl}" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">
-              Open Workspace
-            </a>
-          </div>
-
-          <p style="color: #94a3b8; font-size: 12px; line-height: 1.4; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 16px;">
-            If you did not authorize or expect these modifications, please contact your organization administrator immediately.
-          </p>
-        </div>
-      `;
+      const emailHtml = accountDetailsUpdatedTemplate({
+        name: user.name,
+        changes,
+        clientBaseUrl,
+      });
 
       const recipientEmails = emailChanged ? [user.email, oldEmail] : [user.email];
-      for (const recipient of recipientEmails) {
-        await sendEmail({
-          to: recipient,
-          subject: emailSubject,
-          html: emailHtml,
-        }).catch((err) =>
-          console.error(`User update email delivery error to ${recipient}:`, err.message)
-        );
-      }
+      await Promise.allSettled(
+        recipientEmails.map((recipient) =>
+          sendEmail({
+            to: recipient,
+            subject: emailSubject,
+            html: emailHtml,
+          }).catch((err) =>
+            console.error(`User update email delivery error to ${recipient}:`, err.message)
+          )
+        )
+      );
     }
 
     res.status(200).json({

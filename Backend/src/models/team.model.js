@@ -77,6 +77,10 @@ teamSchema.methods.isTeamMember = function (userId, userRole) {
   );
 };
 
+teamSchema.index({ owner: 1 });
+teamSchema.index({ "members.user": 1 });
+teamSchema.index({ logoFileId: 1 }, { sparse: true });
+
 const TeamModel = mongoose.model("Team", teamSchema);
 
 export default TeamModel;

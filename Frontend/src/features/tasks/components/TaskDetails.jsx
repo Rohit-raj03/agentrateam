@@ -7,6 +7,7 @@ import { useAuth } from "../../auth/hooks/useAuth.js";
 import { taskService } from "../services/task.service.js";
 import { useTeam } from "../../team/hooks/useTeam.js";
 import { useProjects } from "../../projects/hooks/useProjects.js";
+import { TASK_STATUS } from "../../../shared/constants/taskStatus.js";
 import { TaskComments } from "./TaskComments.jsx";
 import { CreateTaskModal } from "./CreateTaskModal.jsx";
 import { DeleteTaskModal } from "./DeleteTaskModal.jsx";
@@ -58,10 +59,13 @@ export const TaskDetails = ({
 
   useEffect(() => {
     if (!task && currentId) {
+      const controller = new AbortController();
+      let isMounted = true;
       setLoadingTask(true);
       taskService
-        .getTaskById(currentId)
+        .getTaskById(currentId, { signal: controller.signal })
         .then((res) => {
+          if (!isMounted) return;
           const t = res?.task || res?.data || res;
           if (t) {
             setFetchedTask(t);
@@ -69,11 +73,17 @@ export const TaskDetails = ({
           }
         })
         .catch((err) => {
+          if (!isMounted || err?.name === "CanceledError" || err?.code === "ERR_CANCELED") return;
           console.error("Failed to load task overview:", err);
         })
         .finally(() => {
-          setLoadingTask(false);
+          if (isMounted) setLoadingTask(false);
         });
+
+      return () => {
+        isMounted = false;
+        controller.abort();
+      };
     }
   }, [currentId, task, dispatch]);
 
@@ -118,8 +128,7 @@ export const TaskDetails = ({
               m._id?.toString() === currentUserId ||
               (m.user?._id || m.user?.id || m.user)?.toString() === currentUserId) &&
             ((m.role || "").toLowerCase() === "owner" || (m.role || "").toLowerCase() === "admin")
-        ) ||
-        project.canManageProject?.(currentUser?._id, currentUser?.role))
+        ))
   );
 
   const isProjectViewer = Boolean(
@@ -186,8 +195,8 @@ export const TaskDetails = ({
     } catch (err) {
       console.error("Task deletion failed:", err);
       setDeleteError(
-        err.response?.data?.message ||
-          err.message ||
+        err?.message ||
+          err?.response?.data?.message ||
           "Failed to delete task. You may not have permission to delete this task."
       );
     } finally {
@@ -229,7 +238,7 @@ export const TaskDetails = ({
       (typeof task.project === "object" ? task.project?.name : ""),
     title: task.title || "",
     description: task.description || "",
-    status: task.status || "TO_DO",
+    status: task.status || TASK_STATUS.TODO,
     priority: task.priority || "MEDIUM",
     startDate: task.startDate || "",
     dueDate: task.dueDate || "",

@@ -195,6 +195,11 @@ userSchema.methods.toJSON = function () {
   return userObject;
 };
 
+userSchema.index({ isActive: 1, approvalStatus: 1, createdAt: -1 });
+userSchema.index({ role: 1 });
+userSchema.index({ avatarFileId: 1 }, { sparse: true });
+userSchema.index({ resetPasswordToken: 1 }, { sparse: true });
+
 const UserModel = mongoose.model("User", userSchema);
 
 export default UserModel;

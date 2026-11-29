@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import UserModel from "../models/user.model.js";
 import { escapeRegex } from "../utils/regex.util.js";
+import { parsePagination } from "../utils/controller.util.js";
 import {
   uploadImage,
   safeCleanupFile,
@@ -182,18 +183,14 @@ export const getAllUsers = async (req, res) => {
     }
 
     // PERF-03: Paginate list query with sensible boundaries
-    const pageNum = Math.max(1, parseInt(page) || 1);
-    const limitNum =
-      req.query.limit !== undefined || req.query.page !== undefined
-        ? Math.min(100, Math.max(1, parseInt(limit) || 20))
-        : 100;
+    const { pageNum, limitNum, skip } = parsePagination(req.query);
 
     const [total, users] = await Promise.all([
       UserModel.countDocuments(query),
       UserModel.find(query)
         .select("name username email avatar jobTitle department")
         .sort({ createdAt: -1 })
-        .skip((pageNum - 1) * limitNum)
+        .skip(skip)
         .limit(limitNum),
     ]);
 

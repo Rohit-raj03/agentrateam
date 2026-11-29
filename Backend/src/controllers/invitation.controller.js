@@ -1,30 +1,14 @@
 import invitationService from "../services/invitation.service.js";
 import { getRefreshTokenCookieOptions } from "../utils/generateToken.js";
+import { formatAuthResponse as buildAuthResponse } from "../utils/authResponse.util.js";
 
-/**
- * Format standard authenticated user payload matching existing auth conventions
- */
-const formatAuthResponse = (user, accessToken, refreshToken) => ({
-  success: true,
-  message: "Account accepted and activated successfully",
-  token: accessToken,
-  accessToken,
-  refreshToken,
-  user: {
-    id: user._id,
-    _id: user._id,
-    name: user.name,
-    username: user.username,
-    email: user.email,
-    role: user.role,
-    jobTitle: user.jobTitle,
-    department: user.department,
-    avatar: user.avatar,
-    phone: user.phone,
-    location: user.location,
-    isEmailVerified: user.isEmailVerified,
-  },
-});
+const formatAuthResponse = (user, accessToken, refreshToken) =>
+  buildAuthResponse(
+    user,
+    accessToken,
+    refreshToken,
+    "Account accepted and activated successfully"
+  );
 
 /**
  * @desc    Create and send employee invitation

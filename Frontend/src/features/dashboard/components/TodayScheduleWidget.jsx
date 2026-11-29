@@ -1,5 +1,5 @@
 import React from "react";
-import { Calendar, Clock, CheckCircle2, FolderKanban } from "lucide-react";
+import { Calendar } from "lucide-react";
 import { useTasks } from "../../tasks/hooks/useTasks.js";
 import { formatDate } from "../../../shared/utils/formatDate.js";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";

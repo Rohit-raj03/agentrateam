@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { Mail, RefreshCw, Ban, User, Calendar, Shield, Loader2, Search, UserCheck } from "lucide-react";
+import { Mail, RefreshCw, Ban, Calendar, Loader2, Search, UserCheck } from "lucide-react";
 import { InvitationStatusBadge } from "./InvitationStatusBadge.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
-import { formatDate } from "../../../shared/utils/formatDate.js";
+import { formatDateTime } from "../../../shared/utils/formatDate.js";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
 
 /**
@@ -163,7 +163,7 @@ export const InvitationTable = ({
                         <Calendar size={13} className="text-slate-400 shrink-0" />
                         <span>
                           {inv.expiresAt
-                            ? formatDate(inv.expiresAt, "MMM D, YYYY h:mm A")
+                            ? formatDateTime(inv.expiresAt)
                             : "—"}
                         </span>
                       </div>
@@ -172,17 +172,11 @@ export const InvitationTable = ({
                     {/* Invited By */}
                     <td className="px-5 py-3.5 text-xs text-slate-600">
                       <div className="flex items-center gap-2">
-                        {inv.invitedBy?.avatar ? (
-                          <Avatar
-                            src={inv.invitedBy.avatar}
-                            alt={inv.invitedBy.name}
-                            size="xs"
-                          />
-                        ) : (
-                          <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold">
-                            {(inv.invitedBy?.name || "A").charAt(0).toUpperCase()}
-                          </div>
-                        )}
+                        <Avatar
+                          src={inv.invitedBy?.avatar}
+                          name={inv.invitedBy?.name || "Administrator"}
+                          size="xs"
+                        />
                         <span className="truncate max-w-[120px]">
                           {inv.invitedBy?.name || "Administrator"}
                         </span>

@@ -28,7 +28,7 @@ export const RouteErrorBoundary = () => {
         </p>
         <div className="flex items-center justify-center gap-3">
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() => window.location.reload()}
             className="flex items-center gap-2"
           >

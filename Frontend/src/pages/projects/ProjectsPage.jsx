@@ -35,9 +35,13 @@ export const ProjectsPage = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const handleCreate = (data) => {
-    addProject(data);
-    setIsModalOpen(false);
+  const handleCreate = async (data) => {
+    try {
+      await addProject(data);
+      setIsModalOpen(false);
+    } catch {
+      // Toast error handled by useProjects
+    }
   };
 
   // Metrics

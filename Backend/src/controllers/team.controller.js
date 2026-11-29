@@ -86,10 +86,18 @@ export const inviteTeamMember = async (req, res) => {
       });
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid email address is required to send invitation",
+      });
+    }
+
     return res.status(200).json({
       success: true,
-      message: `Invitation successfully sent to ${email}`,
-      data: { email, role: role || "member", name: name || "" },
+      message: `Invitation successfully sent to ${normalizedEmail}`,
+      data: { email: normalizedEmail, role: role || "member", name: name || "" },
     });
   } catch (error) {
     console.error("inviteTeamMember error:", error.message);

@@ -64,6 +64,8 @@ notificationSchema.set("toJSON", {
   },
 });
 
+notificationSchema.index({ recipient: 1, isRead: 1, createdAt: -1 });
+
 const NotificationModel = mongoose.model("Notification", notificationSchema);
 
 export default NotificationModel;

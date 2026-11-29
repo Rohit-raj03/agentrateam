@@ -56,8 +56,8 @@ export const TimelinePage = () => {
 
   // Auto fetch live data on mount
   useEffect(() => {
-    fetchProjects?.();
-    fetchTasks?.();
+    fetchProjects?.().catch(() => {});
+    fetchTasks?.().catch(() => {});
   }, [fetchProjects, fetchTasks]);
 
   // Compute active range title for header

@@ -13,7 +13,15 @@ import {
 } from "../services/imagekit.service.js";
 import { escapeRegex } from "../utils/regex.util.js";
 import { checkFileDeletionAuthorization } from "../utils/fileAuth.util.js";
-import config from "../config/config.js";
+import {
+  cleanupUnreferencedTaskFiles,
+  resolveProjectMemberIds,
+  filterExistingUserIds,
+  resolveValidatedAssignees,
+  extractMentions,
+  sanitizeAttachmentsPayload,
+  dispatchNotifications,
+} from "../services/task.service.js";
 import {
   canViewProject,
   canAccessTask,
@@ -24,73 +32,6 @@ import {
 } from "../services/policy.service.js";
 
 /**
- * Validates that an attachment or thumbnail URL is an authentic ImageKit HTTPS URL
- */
-const validateImageKitUrl = (urlStr) => {
-  if (!urlStr || typeof urlStr !== "string") return false;
-  try {
-    const parsed = new URL(urlStr);
-    if (parsed.protocol !== "https:") return false;
-    const endpoint = config.IMAGEKIT_URL_ENDPOINT || "https://ik.imagekit.io";
-    const endpointUrl = new URL(endpoint);
-    // Allow any https URL on ik.imagekit.io or configured host in tests
-    if (process.env.NODE_ENV === "test" || process.argv.some((a) => a.includes("test"))) {
-      return parsed.hostname === "ik.imagekit.io" || parsed.hostname === endpointUrl.hostname;
-    }
-    const cleanEndpoint = endpoint.replace(/\/$/, "");
-    return urlStr.startsWith(cleanEndpoint) || parsed.hostname === endpointUrl.hostname;
-  } catch {
-    return false;
-  }
-};
-
-/**
- * Helper to parse @mentions from text and return matched member IDs
- * Supports formats:
- * - Direct ID/structured: @[Name](userId)
- * - Plain mention: @username or @name
- * If projectMemberUserIds is null, any registered user can be mentioned.
- */
-const extractMentions = async (text, projectMemberUserIds = null) => {
-  if (!text || typeof text !== "string") return [];
-  const mentionedIds = new Set();
-
-  // Pattern 1: Markdown-style mention @[Name](userId)
-  const structuredRegex = /@\[([^\]]+)\]\(([a-fA-F0-9]{24})\)/g;
-  let match;
-  while ((match = structuredRegex.exec(text)) !== null) {
-    const uid = match[2];
-    if (!projectMemberUserIds || projectMemberUserIds.includes(uid)) {
-      mentionedIds.add(uid);
-    }
-  }
-
-  // Pattern 2: Standard username mention @username
-  const usernameRegex = /@([a-zA-Z0-9_.-]+)/g;
-  const usernames = [];
-  while ((match = usernameRegex.exec(text)) !== null) {
-    usernames.push(match[1].toLowerCase());
-  }
-
-  if (usernames.length > 0) {
-    const userQuery = {
-      $or: [
-        { username: { $in: usernames } },
-        { name: { $in: usernames.map((u) => new RegExp(`^${escapeRegex(u)}$`, "i")) } },
-      ],
-    };
-    if (projectMemberUserIds && Array.isArray(projectMemberUserIds)) {
-      userQuery._id = { $in: projectMemberUserIds };
-    }
-    const matchedUsers = await UserModel.find(userQuery).select("_id");
-
-    matchedUsers.forEach((u) => mentionedIds.add(u._id.toString()));
-  }
-
-  return Array.from(mentionedIds);
-};
-
-/**
  * @desc    Get tasks (filterable by project, status, priority, search, assignee)
  * @route   GET /api/tasks OR GET /api/projects/:projectId/tasks
  * @access  Private
@@ -98,7 +39,7 @@ const extractMentions = async (text, projectMemberUserIds = null) => {
 export const getTasks = async (req, res) => {
   try {
     const projectId = req.params?.projectId || req.query?.projectId;
-    const { status, priority, search, assignee, dueDate, page, limit } = req.query || {};
+    const { status, priority, search, assignee, page, limit } = req.query || {};
 
     const query = {};
     const andConditions = [];
@@ -382,40 +323,22 @@ export const createTask = async (req, res) => {
       }
 
       // Validate project member user IDs
-      projectMemberUserIds = [
-        project.manager?.toString(),
-        project.owner?.toString(),
-        ...(project.members || []).map((m) =>
-          (m.user?._id || m.user?.id || m.user || m.id || m._id)?.toString()
-        ),
-      ].filter(Boolean);
+      projectMemberUserIds = resolveProjectMemberIds(project);
     }
 
     // Validate and sanitize assignees
-    const sanitizedAssignees = [];
-    if (Array.isArray(assignees)) {
-      for (const a of assignees) {
-        const uid = typeof a === "string" ? a : a.id || a._id || a.user;
-        if (uid && mongoose.Types.ObjectId.isValid(uid)) {
-          if (projectMemberUserIds) {
-            if (!projectMemberUserIds.includes(uid.toString())) {
-              return res.status(400).json({
-                success: false,
-                message: `User ${uid} is not a member of project "${project.name}". Only project members can be assigned.`,
-              });
-            }
-          } else {
-            const userExists = await UserModel.exists({ _id: uid });
-            if (!userExists) {
-              continue;
-            }
-          }
-          if (!sanitizedAssignees.includes(uid.toString())) {
-            sanitizedAssignees.push(uid.toString());
-          }
-        }
-      }
+    const assigneeResolution = await resolveValidatedAssignees(
+      assignees,
+      projectMemberUserIds,
+      project?.name
+    );
+    if (assigneeResolution.errorMessage) {
+      return res.status(400).json({
+        success: false,
+        message: assigneeResolution.errorMessage,
+      });
     }
+    const sanitizedAssignees = assigneeResolution.userIds;
 
     // Extract @mentions from description and combine with explicit mentions
     const textMentions = await extractMentions(
@@ -424,21 +347,19 @@ export const createTask = async (req, res) => {
     );
     const combinedMentions = new Set(textMentions);
 
-    if (Array.isArray(mentions)) {
-      for (const m of mentions) {
-        const mid = typeof m === "string" ? m : m.id || m._id;
-        if (mid && mongoose.Types.ObjectId.isValid(mid)) {
-          if (projectMemberUserIds) {
-            if (projectMemberUserIds.includes(mid.toString())) {
-              combinedMentions.add(mid.toString());
-            }
-          } else {
-            const userExists = await UserModel.exists({ _id: mid });
-            if (userExists) {
-              combinedMentions.add(mid.toString());
-            }
-          }
-        }
+    if (Array.isArray(mentions) && mentions.length > 0) {
+      const explicitIds = mentions
+        .map((m) => (typeof m === "string" ? m : m?.id || m?._id))
+        .filter((mid) => mid && mongoose.Types.ObjectId.isValid(mid))
+        .map((mid) => mid.toString());
+
+      if (projectMemberUserIds) {
+        explicitIds.forEach((mid) => {
+          if (projectMemberUserIds.includes(mid)) combinedMentions.add(mid);
+        });
+      } else {
+        const existingMentionIds = await filterExistingUserIds(explicitIds);
+        existingMentionIds.forEach((mid) => combinedMentions.add(mid));
       }
     }
 
@@ -460,52 +381,14 @@ export const createTask = async (req, res) => {
       : [];
 
     // Format & sanitize attachments
-    const sanitizedAttachments = [];
-    if (Array.isArray(attachments)) {
-      for (const att of attachments) {
-        if (!att || typeof att !== "object") continue;
-        const fileId = att.fileId || att.id;
-        const fileName = att.fileName || att.name;
-        const fileUrl = att.fileUrl || att.url;
-        if (!fileId || !fileName || !fileUrl) continue;
-
-        // Security: Validate fileUrl is a secure ImageKit HTTPS URL
-        if (!validateImageKitUrl(fileUrl)) {
-          return res.status(400).json({
-            success: false,
-            message: "Invalid attachment URL. Only secure ImageKit HTTPS URLs are allowed.",
-          });
-        }
-
-        // Security: Validate thumbnailUrl if provided
-        if (att.thumbnailUrl && !validateImageKitUrl(att.thumbnailUrl)) {
-          return res.status(400).json({
-            success: false,
-            message: "Invalid thumbnail URL. Only secure ImageKit HTTPS URLs are allowed.",
-          });
-        }
-
-        // Security: Force uploadedBy to authenticated user to prevent uploader spoofing
-        const uploader = req.user._id;
-
-        sanitizedAttachments.push({
-          fileId: String(fileId).trim(),
-          fileName: String(fileName).trim(),
-          name: String(fileName).trim(),
-          fileUrl: String(fileUrl).trim(),
-          url: String(fileUrl).trim(),
-          fileType: att.fileType || att.type || "document",
-          type: att.fileType || att.type || "document",
-          mimeType: att.mimeType || "",
-          fileSize: Number(att.fileSize) || 0,
-          thumbnailUrl:
-            att.thumbnailUrl ||
-            (att.fileType === "image" || att.type === "image" ? fileUrl : ""),
-          uploadedBy: uploader,
-          uploadedAt: att.uploadedAt || new Date(),
-        });
-      }
+    const attachmentValidation = sanitizeAttachmentsPayload(attachments, req.user._id);
+    if (attachmentValidation.errorMessage) {
+      return res.status(400).json({
+        success: false,
+        message: attachmentValidation.errorMessage,
+      });
     }
+    const sanitizedAttachments = attachmentValidation.sanitized;
 
     const task = await TaskModel.create({
       title: title.trim(),
@@ -528,10 +411,11 @@ export const createTask = async (req, res) => {
       mentions: Array.from(combinedMentions),
     });
 
-    // Create notifications for assignees (other than the creator)
+    // Create notifications for assignees and mentioned users concurrently
+    const taskNotifications = [];
     for (const assigneeId of sanitizedAssignees) {
       if (assigneeId.toString() !== req.user._id.toString()) {
-        await NotificationModel.create({
+        taskNotifications.push({
           recipient: assigneeId,
           sender: req.user._id,
           type: "assignment",
@@ -546,13 +430,12 @@ export const createTask = async (req, res) => {
       }
     }
 
-    // Create notifications for mentioned users
     for (const mentionedId of combinedMentions) {
       if (
         mentionedId.toString() !== req.user._id.toString() &&
         !sanitizedAssignees.includes(mentionedId.toString())
       ) {
-        await NotificationModel.create({
+        taskNotifications.push({
           recipient: mentionedId,
           sender: req.user._id,
           type: "mention",
@@ -564,6 +447,7 @@ export const createTask = async (req, res) => {
         });
       }
     }
+    await dispatchNotifications(taskNotifications);
 
     const populated = await TaskModel.findById(task._id)
       .populate("project", "name key color themeColor status category")
@@ -639,6 +523,11 @@ export const updateTask = async (req, res) => {
           : "You are not authorized to update this task. Members can only update tasks assigned to them or created by them.",
       });
     }
+
+    const previousStatus = task.status;
+    const previousAssignees = (task.assignees || []).map((a) =>
+      (a?._id || a?.id || a)?.toString()
+    );
 
     // Validate title if updated
     if (req.body.title !== undefined) {
@@ -759,41 +648,25 @@ export const updateTask = async (req, res) => {
           task.projectName = targetProj.name;
           task.isIndividual = false;
           project = targetProj;
-          projectMemberUserIds = [
-            targetProj.manager?.toString(),
-            targetProj.owner?.toString(),
-            ...(targetProj.members || []).map(
-              (m) => (m.user?._id || m.user)?.toString()
-            ),
-          ].filter(Boolean);
+          projectMemberUserIds = resolveProjectMemberIds(targetProj);
         }
       }
     }
 
     // Validate assignees if updated
     if (req.body.assignees !== undefined) {
-      const sanitized = [];
-      if (Array.isArray(req.body.assignees)) {
-        for (const a of req.body.assignees) {
-          const uid = typeof a === "string" ? a : a.id || a._id || a.user;
-          if (uid && mongoose.Types.ObjectId.isValid(uid)) {
-            if (projectMemberUserIds) {
-              if (!projectMemberUserIds.includes(uid.toString())) {
-                return res.status(400).json({
-                  success: false,
-                  message: `User ${uid} is not a member of project "${project.name}". Cannot assign.`,
-                });
-              }
-            } else {
-              const exists = await UserModel.exists({ _id: uid });
-              if (!exists) continue;
-            }
-            if (!sanitized.includes(uid.toString())) {
-              sanitized.push(uid.toString());
-            }
-          }
-        }
+      const assigneeResolution = await resolveValidatedAssignees(
+        req.body.assignees,
+        projectMemberUserIds,
+        project?.name
+      );
+      if (assigneeResolution.errorMessage) {
+        return res.status(400).json({
+          success: false,
+          message: assigneeResolution.errorMessage,
+        });
       }
+      const sanitized = assigneeResolution.userIds;
       task.assignees = sanitized;
 
       if (sanitized.length > 0) {
@@ -812,75 +685,19 @@ export const updateTask = async (req, res) => {
       const oldAttachments = task.attachments || [];
       const oldFileIds = oldAttachments.map((a) => a.fileId).filter(Boolean);
 
-      const sanitizedAttachments = [];
-      if (Array.isArray(req.body.attachments)) {
-        for (const att of req.body.attachments) {
-          if (!att || typeof att !== "object") continue;
-
-          // Preserve existing fileId if matched by _id or id
-          let fileId = att.fileId;
-          if (!fileId && (att._id || att.id)) {
-            const targetId = (att._id || att.id).toString();
-            const existingMatch = oldAttachments.find(
-              (o) => o._id?.toString() === targetId || o.id === targetId
-            );
-            if (existingMatch?.fileId) {
-              fileId = existingMatch.fileId;
-            }
-          }
-          if (!fileId) fileId = att.id || att._id;
-
-          const fileName = att.fileName || att.name;
-          const fileUrl = att.fileUrl || att.url;
-          if (!fileId || !fileName || !fileUrl) continue;
-
-          // Security: Validate fileUrl is a secure ImageKit HTTPS URL
-          if (!validateImageKitUrl(fileUrl)) {
-            return res.status(400).json({
-              success: false,
-              message: "Invalid attachment URL. Only secure ImageKit HTTPS URLs are allowed.",
-            });
-          }
-
-          // Security: Validate thumbnailUrl if provided
-          if (att.thumbnailUrl && !validateImageKitUrl(att.thumbnailUrl)) {
-            return res.status(400).json({
-              success: false,
-              message: "Invalid thumbnail URL. Only secure ImageKit HTTPS URLs are allowed.",
-            });
-          }
-
-          // Security: For newly added attachments, force uploadedBy to current user
-          let uploader = req.user._id;
-          const targetId = (att._id || att.id)?.toString();
-          if (targetId) {
-            const existingMatch = oldAttachments.find(
-              (o) => o._id?.toString() === targetId || o.id === targetId
-            );
-            if (existingMatch?.uploadedBy) {
-              uploader = existingMatch.uploadedBy;
-            }
-          }
-
-          sanitizedAttachments.push({
-            fileId: String(fileId).trim(),
-            fileName: String(fileName).trim(),
-            name: String(fileName).trim(),
-            fileUrl: String(fileUrl).trim(),
-            url: String(fileUrl).trim(),
-            fileType: att.fileType || att.type || "document",
-            type: att.fileType || att.type || "document",
-            mimeType: att.mimeType || "",
-            fileSize: Number(att.fileSize) || 0,
-            thumbnailUrl:
-              att.thumbnailUrl ||
-              (att.fileType === "image" || att.type === "image" ? fileUrl : ""),
-            uploadedBy: uploader,
-            uploadedAt: att.uploadedAt || new Date(),
-          });
-        }
+      const attachmentValidation = sanitizeAttachmentsPayload(
+        req.body.attachments,
+        req.user._id,
+        oldAttachments
+      );
+      if (attachmentValidation.errorMessage) {
+        return res.status(400).json({
+          success: false,
+          message: attachmentValidation.errorMessage,
+        });
       }
 
+      const sanitizedAttachments = attachmentValidation.sanitized;
       const newFileIds = new Set(sanitizedAttachments.map((a) => a.fileId));
       removedAttachmentFileIds = oldFileIds.filter((fId) => !newFileIds.has(fId));
       task.attachments = sanitizedAttachments;
@@ -973,6 +790,59 @@ export const updateTask = async (req, res) => {
       .populate("creator", "name email avatar username jobTitle")
       .populate("assignees", "name email avatar username jobTitle role")
       .populate("mentions", "name email avatar username");
+
+    if (removedAttachmentFileIds.length > 0) {
+      await cleanupUnreferencedTaskFiles(removedAttachmentFileIds, "task update");
+    }
+
+    // Trigger non-blocking notifications for new assignees & status updates
+    const currentUserId = req.user._id.toString();
+    const updatedAssigneeIds = (task.assignees || []).map((a) =>
+      (a?._id || a?.id || a)?.toString()
+    );
+    const newlyAddedAssignees = updatedAssigneeIds.filter(
+      (id) => id && !previousAssignees.includes(id) && id !== currentUserId
+    );
+
+    const updateNotifications = [];
+    for (const assigneeId of newlyAddedAssignees) {
+      updateNotifications.push({
+        recipient: assigneeId,
+        sender: req.user._id,
+        type: "assignment",
+        title: "Assigned to Task",
+        message: project
+          ? `${req.user.name || "A teammate"} assigned you to "${task.title}" in ${project.name}.`
+          : `${req.user.name || "A teammate"} assigned you to task "${task.title}".`,
+        link: `/tasks/${task._id}`,
+        relatedProject: project ? project._id : undefined,
+        relatedTask: task._id,
+      });
+    }
+
+    if (req.body.status !== undefined && task.status !== previousStatus) {
+      const creatorId = (task.creator?._id || task.creator)?.toString();
+      const statusRecipients = new Set([
+        ...updatedAssigneeIds,
+        ...(creatorId ? [creatorId] : []),
+      ]);
+      statusRecipients.delete(currentUserId);
+      newlyAddedAssignees.forEach((id) => statusRecipients.delete(id));
+
+      for (const recipientId of statusRecipients) {
+        updateNotifications.push({
+          recipient: recipientId,
+          sender: req.user._id,
+          type: "status_change",
+          title: "Task Status Updated",
+          message: `${req.user.name || "A teammate"} changed "${task.title}" from ${previousStatus} to ${task.status}.`,
+          link: `/tasks/${task._id}`,
+          relatedProject: project ? project._id : undefined,
+          relatedTask: task._id,
+        });
+      }
+    }
+    await dispatchNotifications(updateNotifications);
 
     return res.status(200).json({
       success: true,
@@ -1067,23 +937,10 @@ export const deleteTask = async (req, res) => {
     await TaskModel.findByIdAndDelete(taskId);
 
     // Safely delete associated files from ImageKit if not referenced elsewhere
-    for (const att of taskAttachments) {
-      if (att.fileId) {
-        try {
-          const refCount = await TaskModel.countDocuments({
-            "attachments.fileId": att.fileId,
-          });
-          if (refCount === 0) {
-            await safeCleanupFile(att.fileId);
-          }
-        } catch (delErr) {
-          console.warn(
-            `Could not delete ImageKit file ${att.fileId} on task delete:`,
-            delErr.message
-          );
-        }
-      }
-    }
+    await cleanupUnreferencedTaskFiles(
+      taskAttachments.map((att) => att.fileId),
+      "task delete"
+    );
 
     return res.status(200).json({
       success: true,
@@ -1332,21 +1189,19 @@ export const createTaskComment = async (req, res) => {
     );
     const combinedMentions = new Set(textMentions);
 
-    if (Array.isArray(mentions)) {
-      for (const m of mentions) {
-        const mid = typeof m === "string" ? m : m.id || m._id;
-        if (mid && mongoose.Types.ObjectId.isValid(mid)) {
-          if (projectMemberUserIds) {
-            if (projectMemberUserIds.includes(mid.toString())) {
-              combinedMentions.add(mid.toString());
-            }
-          } else {
-            const userExists = await UserModel.exists({ _id: mid });
-            if (userExists) {
-              combinedMentions.add(mid.toString());
-            }
-          }
-        }
+    if (Array.isArray(mentions) && mentions.length > 0) {
+      const explicitIds = mentions
+        .map((m) => (typeof m === "string" ? m : m?.id || m?._id))
+        .filter((mid) => mid && mongoose.Types.ObjectId.isValid(mid))
+        .map((mid) => mid.toString());
+
+      if (projectMemberUserIds) {
+        explicitIds.forEach((mid) => {
+          if (projectMemberUserIds.includes(mid)) combinedMentions.add(mid);
+        });
+      } else {
+        const existingMentionIds = await filterExistingUserIds(explicitIds);
+        existingMentionIds.forEach((mid) => combinedMentions.add(mid));
       }
     }
 
@@ -1358,10 +1213,11 @@ export const createTaskComment = async (req, res) => {
       mentions: Array.from(combinedMentions),
     });
 
-    // Notify mentioned users
+    // Notify mentioned users and assignees concurrently
+    const commentNotifications = [];
     for (const mentionedId of combinedMentions) {
       if (mentionedId.toString() !== req.user._id.toString()) {
-        await NotificationModel.create({
+        commentNotifications.push({
           recipient: mentionedId,
           sender: req.user._id,
           type: "mention",
@@ -1374,14 +1230,10 @@ export const createTaskComment = async (req, res) => {
       }
     }
 
-    // Notify assignees (if not already mentioned and not author)
     for (const assigneeId of task.assignees || []) {
       const aId = assigneeId.toString();
-      if (
-        aId !== req.user._id.toString() &&
-        !combinedMentions.has(aId)
-      ) {
-        await NotificationModel.create({
+      if (aId !== req.user._id.toString() && !combinedMentions.has(aId)) {
+        commentNotifications.push({
           recipient: aId,
           sender: req.user._id,
           type: "comment",
@@ -1393,6 +1245,7 @@ export const createTaskComment = async (req, res) => {
         });
       }
     }
+    await dispatchNotifications(commentNotifications);
 
     const populated = await CommentModel.findById(comment._id)
       .populate("author", "name email avatar username jobTitle")

@@ -8,7 +8,7 @@ import { Modal } from "../../shared/components/ui/Modal.jsx";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
 import { taskService } from "../../features/tasks/services/task.service.js";
 import { formatDate } from "../../shared/utils/formatDate.js";
-import toast from "react-hot-toast";
+import { showToast } from "../../shared/utils/toast.js";
 
 /**
  * Presentation Layer: FilesPage (Screen 4 from Figma)
@@ -79,12 +79,13 @@ export const FilesPage = () => {
       }));
 
       setUploadedFiles((prev) => [...itemsToAdd, ...prev]);
-      toast.success(
+      showToast.success(
         `Uploaded ${itemsToAdd.length} file${itemsToAdd.length === 1 ? "" : "s"} successfully!`,
       );
     } catch (err) {
-      toast.error(
-        err?.response?.data?.message ||
+      showToast.error(
+        err?.message ||
+          err?.response?.data?.message ||
           "Could not upload file(s). Please try again.",
       );
     } finally {
@@ -97,7 +98,7 @@ export const FilesPage = () => {
     e.preventDefault();
     const trimmed = newFolderName.trim();
     if (!trimmed) {
-      toast.error("Please enter a folder name.");
+      showToast.error("Please enter a folder name.");
       return;
     }
 
@@ -112,7 +113,7 @@ export const FilesPage = () => {
     setSelectedFolder(trimmed);
     setNewFolderName("");
     setIsNewFolderOpen(false);
-    toast.success(`Folder "${trimmed}" created!`);
+    showToast.success(`Folder "${trimmed}" created!`);
   };
 
   return (

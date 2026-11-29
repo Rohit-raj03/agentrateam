@@ -326,7 +326,7 @@ export const TaskAttachmentsUploader = ({
 
       console.error(`Attachment upload failure for '${file.name}':`, err);
       const errMsg =
-        err.response?.data?.message || err.message || "Failed to upload attachment";
+        err?.message || err?.response?.data?.message || "Failed to upload attachment";
 
       setUploadQueue((prev) =>
         prev.map((item) =>

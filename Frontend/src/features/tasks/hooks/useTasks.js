@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useRef } from "react";
+import { useEffect, useCallback, useRef, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import {
   setTasks,
@@ -73,49 +73,42 @@ export function useTasks(options = {}) {
 
   useEffect(() => {
     if (autoFetch) {
-      fetchTasks();
+      fetchTasks().catch(() => {});
     }
   }, [autoFetch, fetchTasks]);
 
-  const filteredTasks = tasks.filter((task) => {
-    const isIndividual =
-      task.isIndividual ||
-      !task.project && !task.projectId ||
-      task.projectName === "Individual Task";
-
-    const matchesFilter =
-      filter === "ALL" ||
-      (filter === "INDIVIDUAL" && isIndividual) ||
-      task.status === filter ||
-      task.status?.toUpperCase() === filter.toUpperCase();
-
+  const filteredTasks = useMemo(() => {
     const q = search.toLowerCase();
-    const matchesSearch =
-      !search ||
-      task.title?.toLowerCase().includes(q) ||
-      task.description?.toLowerCase().includes(q) ||
-      task.assignedTo?.toLowerCase().includes(q) ||
-      task.projectName?.toLowerCase().includes(q) ||
-      task.tags?.some((t) => t.toLowerCase().includes(q));
+    return tasks.filter((task) => {
+      const isIndividual =
+        task.isIndividual ||
+        (!task.project && !task.projectId) ||
+        task.projectName === "Individual Task";
 
-    return matchesFilter && matchesSearch;
-  });
+      const matchesFilter =
+        filter === "ALL" ||
+        (filter === "INDIVIDUAL" && isIndividual) ||
+        task.status === filter ||
+        task.status?.toUpperCase() === filter.toUpperCase();
+
+      const matchesSearch =
+        !search ||
+        task.title?.toLowerCase().includes(q) ||
+        task.description?.toLowerCase().includes(q) ||
+        task.assignedTo?.toLowerCase().includes(q) ||
+        task.projectName?.toLowerCase().includes(q) ||
+        task.tags?.some((t) => t.toLowerCase().includes(q));
+
+      return matchesFilter && matchesSearch;
+    });
+  }, [tasks, filter, search]);
 
   const handleAddTask = async (taskData) => {
     const taskPromise = (async () => {
-      try {
-        const res = await taskService.createTask(taskData);
-        const created = res?.task || res?.data || taskData;
-        dispatch(addTaskAction(created));
-        return created;
-      } catch (err) {
-        const fallbackTask = {
-          ...taskData,
-          id: `t-${Date.now()}`,
-        };
-        dispatch(addTaskAction(fallbackTask));
-        return fallbackTask;
-      }
+      const res = await taskService.createTask(taskData);
+      const created = res?.task || res?.data || taskData;
+      dispatch(addTaskAction(created));
+      return created;
     })();
 
     return showToast.promise(taskPromise, {

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Search, Bell, ChevronDown, Menu } from "lucide-react";
+import { Search, ChevronDown, Menu } from "lucide-react";
 import { useAuth } from "../../../features/auth/hooks/useAuth.js";
-import { useNotifications } from "../../../features/notifications/hooks/useNotifications.js";
+import { NotificationDropdown } from "../../../features/notifications/components/NotificationDropdown.jsx";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../constants/routes.js";
 import { Avatar } from "../ui/Avatar.jsx";
@@ -20,7 +20,6 @@ const ROLE_BADGE_STYLES = {
  */
 export const Navbar = ({ onToggleSidebar }) => {
   const { user, logout } = useAuth();
-  const { unreadCount = 0 } = useNotifications();
   const navigate = useNavigate();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -99,20 +98,8 @@ export const Navbar = ({ onToggleSidebar }) => {
 
       {/* Right: Notifications & User Profile */}
       <div className="flex items-center gap-5">
-        {/* Notification Bell with Dynamic Badge */}
-        <div className="relative cursor-pointer">
-          <button
-            className="p-2 text-slate-500 hover:text-indigo-600 transition-colors relative focus:outline-none"
-            aria-label="Notifications"
-          >
-            <Bell size={20} />
-            {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 min-w-4 h-4 px-1 bg-primary text-white text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-white">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            )}
-          </button>
-        </div>
+        {/* Notification Bell with Dropdown & Personalized Member Logs */}
+        <NotificationDropdown onOpen={() => setIsProfileOpen(false)} />
 
         {/* User Profile Avatar with name, role, and dropdown arrow */}
         <div className="relative" ref={profileMenuRef}>

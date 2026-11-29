@@ -316,6 +316,11 @@ taskSchema.set("toJSON", {
   },
 });
 
+taskSchema.index({ creator: 1 });
+taskSchema.index({ assignees: 1 });
+taskSchema.index({ "attachments.fileId": 1 });
+taskSchema.index({ project: 1, createdAt: -1 });
+
 const TaskModel = mongoose.model("Task", taskSchema);
 
 export default TaskModel;

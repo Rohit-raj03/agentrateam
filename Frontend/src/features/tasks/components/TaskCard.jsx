@@ -1,8 +1,6 @@
 import React from "react";
 import {
   Calendar,
-  CheckCircle2,
-  Clock,
   Paperclip,
   ListChecks,
 } from "lucide-react";
@@ -26,7 +24,15 @@ export const TaskCard = ({ task, onClick }) => {
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick?.(e);
+        }
+      }}
       className="p-5 bg-white rounded-2xl border border-slate-100 hover:border-indigo-200 hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
     >
       <div>

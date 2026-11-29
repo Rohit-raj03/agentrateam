@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { ROUTES } from "../../constants/routes.js";
+import { storage } from "../../utils/localStorage.js";
 
 /**
  * Shared Layout Component: Sidebar
@@ -27,26 +28,16 @@ export const Sidebar = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
 
   // Remember collapsed preference across reloads
-  const [isCollapsed, setIsCollapsed] = useState(() => {
-    try {
-      const saved = localStorage.getItem("agentrazira_sidebar_collapsed");
-      if (saved !== null) return saved === "true";
-    } catch {
-      // ignore
-    }
-    return false;
-  });
+  const [isCollapsed, setIsCollapsed] = useState(() =>
+    Boolean(storage.get("agentrazira_sidebar_collapsed", false))
+  );
 
   const [activeTooltip, setActiveTooltip] = useState(null);
 
   const handleToggleCollapse = () => {
     setIsCollapsed((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem("agentrazira_sidebar_collapsed", String(next));
-      } catch {
-        // ignore
-      }
+      storage.set("agentrazira_sidebar_collapsed", next);
       return next;
     });
   };

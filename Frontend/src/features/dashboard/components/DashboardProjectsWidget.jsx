@@ -57,8 +57,12 @@ export const DashboardProjectsWidget = () => {
   }, [allProjects, filter, search]);
 
   const handleCreate = async (data) => {
-    await addProject(data);
-    setIsCreateOpen(false);
+    try {
+      await addProject(data);
+      setIsCreateOpen(false);
+    } catch {
+      // Toast error handled by useProjects
+    }
   };
 
   return (
@@ -157,9 +161,17 @@ export const DashboardProjectsWidget = () => {
             return (
               <div
                 key={project.id || project._id}
+                role="button"
+                tabIndex={0}
                 onClick={() =>
                   navigate(ROUTES.PROJECT_DETAILS(project.id || project._id))
                 }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    navigate(ROUTES.PROJECT_DETAILS(project.id || project._id));
+                  }
+                }}
                 className="p-4 rounded-2xl border border-slate-100 hover:border-indigo-200 hover:shadow-sm bg-white transition-all cursor-pointer group flex flex-col justify-between space-y-3"
               >
                 {/* Title & Status */}

@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { storage } from "../../../shared/utils/localStorage.js";
+import { normalizeMemberRoles, resolveMemberId } from "../../../shared/utils/projectHelpers.js";
 import { logout } from "../../auth/store/authSlice.js";
 
 const initialProjects = storage.get("agentrazira", []);
@@ -84,22 +85,12 @@ const projectSlice = createSlice({
       );
       if (project) {
         if (!project.members) project.members = [];
-        const memberId = member.id || member._id;
+        const memberId = resolveMemberId(member);
         const exists = project.members.some(
-          (m) => (m.id || m._id) === memberId,
+          (m) => resolveMemberId(m) === memberId,
         );
         if (!exists) {
-          const rawTags =
-            Array.isArray(member.tags) && member.tags.length > 0
-              ? member.tags
-              : Array.isArray(projectRole) && projectRole.length > 0
-                ? projectRole
-                : typeof projectRole === "string" && projectRole.includes(",")
-                  ? projectRole
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean)
-                  : [projectRole || "Contributor"];
+          const rawTags = normalizeMemberRoles({ ...member, projectRole });
 
           project.members.push({
             ...member,
@@ -123,7 +114,7 @@ const projectSlice = createSlice({
       );
       if (project && project.members) {
         project.members = project.members.filter(
-          (m) => (m.id || m._id) !== memberId,
+          (m) => resolveMemberId(m) !== memberId,
         );
         storage.set("agentrazira", state.projects);
       }
@@ -134,19 +125,11 @@ const projectSlice = createSlice({
         (p) => p.id === projectId || p._id === projectId,
       );
       if (project && project.members) {
-        const mem = project.members.find((m) => (m.id || m._id) === memberId);
+        const mem = project.members.find((m) => resolveMemberId(m) === memberId);
         if (mem) {
           if (role) mem.role = role;
           if (projectRole !== undefined) {
-            const rawTags =
-              Array.isArray(projectRole) && projectRole.length > 0
-                ? projectRole
-                : typeof projectRole === "string" && projectRole.includes(",")
-                  ? projectRole
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean)
-                  : [projectRole];
+            const rawTags = normalizeMemberRoles({ projectRole });
             mem.projectRole = Array.isArray(projectRole)
               ? projectRole.join(", ")
               : projectRole;

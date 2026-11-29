@@ -24,18 +24,8 @@ export const checkFileDeletionAuthorization = async (fileId, user) => {
     return { authorized: true };
   }
 
-  // Detect test runner environment
-  const isTestEnv =
-    process.env.NODE_ENV === "test" ||
-    config.NODE_ENV === "test" ||
-    process.argv.includes("--test") ||
-    process.env.NODE_TEST_CONTEXT !== undefined;
-
-  // Fail closed if database is disconnected outside of test environments
+  // Fail closed whenever database connection is unavailable
   if (mongoose.connection.readyState !== 1) {
-    if (isTestEnv && process.env.NODE_ENV !== "production") {
-      return { authorized: true };
-    }
     return { authorized: false, reason: "Database connection is unavailable" };
   }
 

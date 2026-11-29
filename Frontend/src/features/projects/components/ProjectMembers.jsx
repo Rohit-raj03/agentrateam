@@ -15,30 +15,15 @@ import {
   Trash2,
   AlertCircle,
   Pencil,
-  Edit3,
 } from "lucide-react";
 import { projectService } from "../services/project.service.js";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
+import { ConfirmationModal } from "../../../shared/components/ui/ConfirmationModal.jsx";
 import { MemberRoleChip } from "./MemberRoleChip.jsx";
 import { MemberSelector } from "../../../shared/components/ui/MemberSelector.jsx";
-import { ASSIGNED_TAGS } from "../../../shared/data/assignedTags.js";
 
 const ACCESS_ROLES = ["Admin", "Member", "Viewer"];
-
-const SPECIALTY_ROLES = Array.from(
-  new Set([
-    "Project Lead",
-    "Frontend Contributor",
-    "Backend Contributor",
-    "Full Stack Contributor",
-    "UI/UX Designer",
-    "QA Reviewer",
-    "DevOps Engineer",
-    "Contributor",
-    ...Object.values(ASSIGNED_TAGS),
-  ]),
-);
 
 const ROLE_BADGES = {
   Owner: {
@@ -93,6 +78,7 @@ export const ProjectMembers = ({
   const newMemberProjectRole = "Contributor";
   const [addError, setAddError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [memberPendingRemoval, setMemberPendingRemoval] = useState(null);
 
   // Filter existing members
   const filteredExistingMembers = useMemo(() => {
@@ -518,15 +504,7 @@ export const ProjectMembers = ({
                     {canManage && !isOwner && onUntagMember && (
                       <button
                         type="button"
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `Remove ${member.name} from this project? They will also be removed from assigned tasks.`,
-                            )
-                          ) {
-                            onUntagMember(member.id);
-                          }
-                        }}
+                        onClick={() => setMemberPendingRemoval(member)}
                         title={`Remove ${member.name} from project`}
                         className="p-1 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                       >
@@ -561,6 +539,20 @@ export const ProjectMembers = ({
           </button>
         </div>
       )}
+
+      <ConfirmationModal
+        isOpen={Boolean(memberPendingRemoval)}
+        onClose={() => setMemberPendingRemoval(null)}
+        onConfirm={async () => {
+          if (memberPendingRemoval) {
+            await onUntagMember?.(memberPendingRemoval.id);
+          }
+          setMemberPendingRemoval(null);
+        }}
+        title={`Remove ${memberPendingRemoval?.name || "Member"}?`}
+        message={`Remove ${memberPendingRemoval?.name || "this member"} from this project? They will also be removed from assigned tasks.`}
+        confirmLabel="Remove Member"
+      />
     </div>
   );
 };

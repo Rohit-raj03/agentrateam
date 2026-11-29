@@ -145,7 +145,7 @@ export const AdminUserManagement = ({
         setIsAddModalOpen(false);
       }
     } catch (err) {
-      setFormError(err?.response?.data?.message || err?.message || 'Operation failed');
+      setFormError(err?.message || err?.response?.data?.message || 'Operation failed');
     } finally {
       setIsSubmitting(false);
     }

@@ -9,6 +9,19 @@ export function formatDate(dateString) {
   }).format(date);
 }
 
+export function formatDateTime(dateString) {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+}
+
 /**
  * Formats any date value (ISO string, Date object, timestamp) into YYYY-MM-DD
  * strictly required by HTML5 date inputs (<input type="date" />).

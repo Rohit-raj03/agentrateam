@@ -2,11 +2,8 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import {
   FolderKanban,
-  Users,
-  CheckCircle2,
   Calendar,
   ChevronRight,
-  Sparkles,
 } from "lucide-react";
 import { Badge } from "../../../shared/components/ui/Badge.jsx";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
@@ -48,7 +45,15 @@ export const ProjectCard = ({ project, onClick }) => {
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={handleClick}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleClick();
+        }
+      }}
       className="p-6 bg-white rounded-3xl border border-slate-100/90 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-50/50 transition-all cursor-pointer group flex flex-col justify-between"
     >
       <div>

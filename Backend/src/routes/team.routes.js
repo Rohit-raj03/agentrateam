@@ -9,7 +9,7 @@ import {
   updateTeamLogo,
   deleteTeamLogo,
 } from "../controllers/media.controller.js";
-import { protect } from "../middlewares/auth.middleware.js";
+import { protect, requireManagerOrAdmin } from "../middlewares/auth.middleware.js";
 import { uploadSingleImage } from "../middlewares/upload.middleware.js";
 
 const router = express.Router();
@@ -23,7 +23,7 @@ router.delete("/:teamId/image", deleteTeamLogo);
 // Standard Team Endpoints
 router.get("/", getTeams);
 router.get("/members", getTeamMembers);
-router.post("/invite", inviteTeamMember);
+router.post("/invite", requireManagerOrAdmin, inviteTeamMember);
 router.get("/:teamId", getTeamById);
 
 export default router;

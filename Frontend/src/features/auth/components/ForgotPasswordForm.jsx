@@ -8,7 +8,6 @@ import {
   Loader2,
   RefreshCw,
   Send,
-  HelpCircle,
 } from "lucide-react";
 import { authService } from "../services/auth.service.js";
 import { ROUTES } from "../../../shared/constants/routes.js";

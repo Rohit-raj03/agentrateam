@@ -6,7 +6,8 @@ import { authService } from "../../features/auth/services/auth.service.js";
 import { ROUTES } from "../../shared/constants/routes.js";
 
 export const ProtectedRoute = ({ allowedRoles }) => {
-  const { isAuthenticated, user, loading } = useAuth();
+  const { isAuthenticated, token, authChecked, user, loading } = useAuth();
+  const isHydratingToken = isAuthenticated && !token && !authChecked;
   const [verifying, setVerifying] = useState(false);
   const [verifiedRole, setVerifiedRole] = useState(null);
   const [verificationFailed, setVerificationFailed] = useState(false);
@@ -30,7 +31,7 @@ export const ProtectedRoute = ({ allowedRoles }) => {
   useEffect(() => {
     let isMounted = true;
 
-    if (!isRoleRestricted || !isAuthenticated) {
+    if (!isRoleRestricted || !isAuthenticated || isHydratingToken) {
       setVerifying(false);
       return;
     }
@@ -66,10 +67,10 @@ export const ProtectedRoute = ({ allowedRoles }) => {
     return () => {
       isMounted = false;
     };
-  }, [isRoleRestricted, isAuthenticated]);
+  }, [isRoleRestricted, isAuthenticated, isHydratingToken]);
 
-  // If initial auth token hydration is genuinely in-progress without user data, show brief loader
-  if (loading && !user) {
+  // Wait for reload refresh-token hydration before mounting protected pages & hooks
+  if (isHydratingToken || (loading && !user)) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-surface-page">
         <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin" />

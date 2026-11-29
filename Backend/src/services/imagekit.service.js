@@ -131,7 +131,7 @@ export const deleteImage = async (fileId) => {
       error?.name === "NotFoundError"
     ) {
       console.warn(
-        `ℹImageKit fileId ${fileId} was already deleted or not found.`,
+        `ℹ️ ImageKit fileId ${fileId} was already deleted or not found.`,
       );
       return {
         success: true,

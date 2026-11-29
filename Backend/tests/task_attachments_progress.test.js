@@ -197,7 +197,7 @@ describe("=== Attachment Upload Progress & Lifecycle Verification ===", () => {
 
     const req = {
       params: { fileId: "ik_test_to_delete_999" },
-      user: { _id: "507f1f77bcf86cd799439001" },
+      user: { _id: "507f1f77bcf86cd799439001", role: "admin" },
     };
 
     let resCode = 200;

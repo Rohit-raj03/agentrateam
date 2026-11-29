@@ -7,6 +7,7 @@ const initialState = {
   token: null,
   user: initialUser,
   isAuthenticated: Boolean(initialUser),
+  authChecked: false,
   loading: false,
   error: null,
 };
@@ -27,6 +28,7 @@ const authSlice = createSlice({
         ? { ...rawUser, id: rawUser.id || rawUser._id }
         : null;
       state.isAuthenticated = true;
+      state.authChecked = true;
       state.error = null;
       storage.set('auth_user', state.user);
     },
@@ -42,6 +44,7 @@ const authSlice = createSlice({
         ? { ...rawUser, id: rawUser.id || rawUser._id }
         : null;
       state.isAuthenticated = true;
+      state.authChecked = true;
       state.error = null;
       storage.set('auth_user', state.user);
     },
@@ -65,11 +68,16 @@ const authSlice = createSlice({
         storage.set('auth_user', state.user);
       }
       state.isAuthenticated = Boolean(state.user);
+      state.authChecked = true;
+    },
+    setAuthChecked(state) {
+      state.authChecked = true;
     },
     logout(state) {
       state.token = null;
       state.user = null;
       state.isAuthenticated = false;
+      state.authChecked = true;
       state.error = null;
       storage.remove('auth_user');
       storage.remove('agentrazira');
@@ -88,6 +96,7 @@ export const {
   updateUserProfile,
   clearError,
   setCredentials,
+  setAuthChecked,
   logout,
 } = authSlice.actions;
 

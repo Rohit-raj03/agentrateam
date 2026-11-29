@@ -19,7 +19,7 @@ import {
   updateProjectCover,
   deleteProjectCover,
 } from "../controllers/media.controller.js";
-import { protect, requireManagerOrAdmin } from "../middlewares/auth.middleware.js";
+import { protect } from "../middlewares/auth.middleware.js";
 import { uploadSingleImage } from "../middlewares/upload.middleware.js";
 import { uploadRateLimiter } from "../middlewares/rateLimit.middleware.js";
 

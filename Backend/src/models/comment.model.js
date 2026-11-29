@@ -58,6 +58,8 @@ commentSchema.set("toJSON", {
   },
 });
 
+commentSchema.index({ task: 1, createdAt: 1 });
+
 const CommentModel = mongoose.model("Comment", commentSchema);
 
 export default CommentModel;

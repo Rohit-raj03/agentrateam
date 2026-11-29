@@ -1,0 +1,34 @@
+/**
+ * Format standardized authenticated user payload for login, register, and invitation acceptance.
+ */
+export const formatAuthResponse = (
+  user,
+  accessToken,
+  refreshToken,
+  message = undefined
+) => ({
+  success: true,
+  ...(message ? { message } : {}),
+  token: accessToken,
+  accessToken,
+  refreshToken,
+  user: {
+    id: user._id,
+    _id: user._id,
+    name: user.name,
+    username: user.username,
+    email: user.email,
+    role: user.role,
+    jobTitle: user.jobTitle,
+    department: user.department,
+    avatar: user.avatar,
+    phone: user.phone,
+    bio: user.bio,
+    location: user.location,
+    timezone: user.timezone,
+    twoFactorEnabled: user.twoFactorEnabled,
+    isEmailVerified: user.isEmailVerified,
+  },
+});
+
+export default formatAuthResponse;

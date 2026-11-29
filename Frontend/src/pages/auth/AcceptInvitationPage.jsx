@@ -2,16 +2,13 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import {
-  ShieldCheck,
   Lock,
   Mail,
   User,
-  CheckCircle2,
   AlertCircle,
   Loader2,
   ArrowRight,
   Briefcase,
-  Building,
 } from "lucide-react";
 import { invitationService } from "../../features/team/services/invitationService.js";
 import { Input } from "../../shared/components/ui/Input.jsx";
@@ -64,8 +61,9 @@ export const AcceptInvitationPage = () => {
       } catch (err) {
         if (isMounted) {
           const msg =
-            err.response?.data?.message ||
-            err.message ||
+            err?.data?.message ||
+            err?.response?.data?.message ||
+            err?.message ||
             "This invitation link is invalid, expired, or has already been accepted.";
           setVerificationError(msg);
           setVerifying(false);
@@ -123,12 +121,14 @@ export const AcceptInvitationPage = () => {
       }
     } catch (err) {
       const msg =
-        err.response?.data?.message ||
-        err.message ||
+        err?.data?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
         "Failed to activate account. The invitation may have expired.";
       showToast.error(msg);
+      const status = err?.status ?? err?.response?.status;
       // If invitation is already accepted, expired, or invalid, present clear status
-      if (err.response?.status === 400 || err.response?.status === 404) {
+      if (status === 400 || status === 404) {
         setVerificationError(msg);
       }
     } finally {
@@ -162,11 +162,13 @@ export const AcceptInvitationPage = () => {
         }
       } catch (err) {
         const msg =
-          err.response?.data?.message ||
-          err.message ||
+          err?.data?.message ||
+          err?.response?.data?.message ||
+          err?.message ||
           "Failed to activate account with Google.";
         showToast.error(msg);
-        if (err.response?.status === 400 || err.response?.status === 404) {
+        const status = err?.status ?? err?.response?.status;
+        if (status === 400 || status === 404) {
           setVerificationError(msg);
         }
       } finally {

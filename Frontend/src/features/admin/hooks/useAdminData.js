@@ -23,6 +23,11 @@ let inFlightAdminPromise = null;
 let lastAdminFetchTimestamp = 0;
 const ADMIN_CACHE_TTL_MS = 15000;
 
+export const clearAdminCache = () => {
+  inFlightAdminPromise = null;
+  lastAdminFetchTimestamp = 0;
+};
+
 // Normalize server user object to the shape expected by admin components
 const normalizeUser = (u) => {
   if (!u) return null;
@@ -140,6 +145,12 @@ export function useAdminData(options = {}) {
           dispatch(setStats(statsRes.value.stats));
         }
 
+        if (usersRes.status === 'rejected' && statsRes.status === 'rejected') {
+          const rejectErr = usersRes.reason || statsRes.reason;
+          const msg = rejectErr?.message || 'Failed to load admin data';
+          dispatch(setError(msg));
+        }
+
         return { users: usersRef.current };
       } catch (err) {
         console.error('Failed to load admin telemetry/users:', err.message);
@@ -156,7 +167,7 @@ export function useAdminData(options = {}) {
 
   useEffect(() => {
     if (autoFetch) {
-      fetchAdminData();
+      fetchAdminData().catch(() => {});
     }
   }, [autoFetch, fetchAdminData]);
 
@@ -186,7 +197,7 @@ export function useAdminData(options = {}) {
       return created;
     } catch (err) {
       const msg =
-        err?.response?.data?.message || err?.message || 'Failed to create user';
+        err?.message || err?.response?.data?.message || 'Failed to create user';
       showToast(msg, 'error');
       throw err;
     }
@@ -215,7 +226,7 @@ export function useAdminData(options = {}) {
       showToast('User details updated and notification email sent.');
     } catch (err) {
       const msg =
-        err?.response?.data?.message || err?.message || 'Failed to update user';
+        err?.message || err?.response?.data?.message || 'Failed to update user';
       showToast(msg, 'error');
       throw err;
     }
@@ -253,8 +264,8 @@ export function useAdminData(options = {}) {
       );
     } catch (err) {
       const msg =
-        err?.response?.data?.message ||
         err?.message ||
+        err?.response?.data?.message ||
         'Failed to change user status';
       showToast(msg, 'error');
     }
@@ -273,7 +284,7 @@ export function useAdminData(options = {}) {
       showToast('User account deleted permanently.', 'info');
     } catch (err) {
       const msg =
-        err?.response?.data?.message || err?.message || 'Failed to delete user';
+        err?.message || err?.response?.data?.message || 'Failed to delete user';
       showToast(msg, 'error');
     }
   }, [dispatch, currentUserName, addLog, showToast]);

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Hash, Plus, Circle, Users } from 'lucide-react';
+import { Search, Hash } from 'lucide-react';
 import { Avatar } from '../../../shared/components/ui/Avatar.jsx';
 import { useTeam } from '../../team/hooks/useTeam.js';
 

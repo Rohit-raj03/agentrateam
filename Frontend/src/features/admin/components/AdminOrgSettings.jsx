@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
 import {
   Building2,
-  Globe,
   Shield,
   Download,
-  CheckCircle2,
-  Lock,
   Save,
-  Clock,
 } from 'lucide-react';
+import { showToast } from '../../../shared/utils/toast.js';
 
 /**
  * Feature Component: AdminOrgSettings
@@ -152,7 +149,11 @@ export const AdminOrgSettings = ({ onSaveSettings }) => {
 
         <button
           type="button"
-          onClick={() => alert('System snapshot exported successfully as agentrazira-backup.json')}
+          onClick={() =>
+            showToast.info(
+              'Workspace snapshot export will be available once backend archival is enabled.',
+            )
+          }
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 transition-colors shrink-0"
         >
           <Download size={14} />

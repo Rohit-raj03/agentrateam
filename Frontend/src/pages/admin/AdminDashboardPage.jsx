@@ -145,18 +145,24 @@ export const AdminDashboardPage = () => {
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
   const [selectedTaskForDetails, setSelectedTaskForDetails] = useState(null);
 
-  const handleCreateProject = (projectData) => {
-    addProject(projectData);
-    addLog(actorName, "created a new project", projectData.name, "Projects");
-    showToast(`Project "${projectData.name}" created successfully.`);
-    setIsCreateProjectOpen(false);
+  const handleCreateProject = async (projectData) => {
+    try {
+      await addProject(projectData);
+      addLog(actorName, "created a new project", projectData.name, "Projects");
+      setIsCreateProjectOpen(false);
+    } catch {
+      // Error toast handled by useProjects
+    }
   };
 
   const handleCreateTask = async (taskData) => {
-    await addTask(taskData);
-    addLog(actorName, "created a new task", taskData.title, "Tasks");
-    showToast(`Task "${taskData.title}" created successfully.`);
-    setIsCreateTaskOpen(false);
+    try {
+      await addTask(taskData);
+      addLog(actorName, "created a new task", taskData.title, "Tasks");
+      setIsCreateTaskOpen(false);
+    } catch {
+      // Error toast handled by useTasks
+    }
   };
 
   return (

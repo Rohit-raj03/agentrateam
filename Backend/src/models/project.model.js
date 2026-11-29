@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { normalizeMemberTags } from "../utils/projectMember.util.js";
 
 const projectMemberSchema = new mongoose.Schema(
   {
@@ -183,20 +184,7 @@ projectSchema.pre("save", function (next) {
   // Ensure member projectRole and tags arrays are always synchronized before saving
   if (Array.isArray(this.members)) {
     this.members.forEach((m) => {
-      const rawRoles =
-        Array.isArray(m.tags) && m.tags.length > 0
-          ? m.tags
-          : Array.isArray(m.projectRole) && m.projectRole.length > 0
-          ? m.projectRole
-          : typeof m.projectRole === "string" && m.projectRole.includes(",")
-          ? m.projectRole
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean)
-          : m.projectRole
-          ? [m.projectRole]
-          : ["Contributor"];
-
+      const rawRoles = normalizeMemberTags(m);
       m.tags = rawRoles;
       m.projectRole = rawRoles;
     });
@@ -277,19 +265,7 @@ projectSchema.set("toJSON", {
     if (Array.isArray(ret.members)) {
       ret.members = ret.members.map((m) => {
         if (m.user && typeof m.user === "object") {
-          const rawTags =
-            Array.isArray(m.tags) && m.tags.length > 0
-              ? m.tags
-              : Array.isArray(m.projectRole) && m.projectRole.length > 0
-              ? m.projectRole
-              : typeof m.projectRole === "string" && m.projectRole.includes(",")
-              ? m.projectRole
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean)
-              : m.projectRole
-              ? [m.projectRole]
-              : ["Contributor"];
+          const rawTags = normalizeMemberTags(m);
 
           const displayRole = Array.isArray(m.projectRole)
             ? m.projectRole.join(", ")
@@ -319,6 +295,13 @@ projectSchema.set("toJSON", {
   },
 });
 
-const ProjectModel = mongoose.model("Project", projectSchema);
+const ProjectModel = (() => {
+  projectSchema.index({ manager: 1 });
+  projectSchema.index({ owner: 1 });
+  projectSchema.index({ "members.user": 1 });
+  projectSchema.index({ status: 1, createdAt: -1 });
+  projectSchema.index({ coverImageFileId: 1 }, { sparse: true });
+  return mongoose.model("Project", projectSchema);
+})();
 
 export default ProjectModel;

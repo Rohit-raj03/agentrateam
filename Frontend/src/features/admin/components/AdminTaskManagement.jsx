@@ -214,6 +214,7 @@ export const AdminTaskManagement = ({
                       {/* Status Dropdown */}
                       <td className="py-3.5 px-4">
                         <select
+                          aria-label={`Change status for ${task.title}`}
                           value={task.status}
                           onChange={(e) =>
                             handleQuickStatus(task, e.target.value)
@@ -230,6 +231,7 @@ export const AdminTaskManagement = ({
                       {/* Priority Dropdown */}
                       <td className="py-3.5 px-4">
                         <select
+                          aria-label={`Change priority for ${task.title}`}
                           value={task.priority}
                           onChange={(e) =>
                             handleQuickPriority(task, e.target.value)

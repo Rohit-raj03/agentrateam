@@ -46,7 +46,7 @@ const validateObjectId = (id, message = "Valid invitation ID is required") => {
 const generateTokenWithExpiry = () => {
   const { rawToken, tokenHash } = generateInvitationToken();
   const expiryHours =
-    Number(process.env.INVITATION_EXPIRY_HOURS) || DEFAULT_EXPIRY_HOURS;
+    Number(config.INVITATION_EXPIRY_HOURS) || DEFAULT_EXPIRY_HOURS;
   const expiresAt = new Date(Date.now() + expiryHours * 60 * 60 * 1000);
   return { rawToken, tokenHash, expiryHours, expiresAt };
 };
@@ -398,7 +398,7 @@ export const revokeInvitation = async ({ id }) => {
       if (invitation.email) {
         await UserModel.deleteMany({
           email: invitation.email.toLowerCase().trim(),
-          status: "pending",
+          approvalStatus: "pending",
         });
       }
     } else {
@@ -412,7 +412,7 @@ export const revokeInvitation = async ({ id }) => {
         await Promise.race([
           UserModel.deleteMany({
             email: invitation.email.toLowerCase().trim(),
-            status: "pending",
+            approvalStatus: "pending",
           }),
           new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 200)),
         ]).catch(() => null);
@@ -683,16 +683,14 @@ export const acceptInvitation = async ({
       targetUser = userDocs[0];
     }
 
+    let committed = false;
+
     if (claimedInvitation && !claimedInvitation.userId) {
       claimedInvitation.userId = targetUser._id;
       await claimedInvitation.save(sessionOption).catch(() => {});
     }
 
-    if (useTransaction && session) {
-      await session.commitTransaction();
-    }
-
-    // Generate authenticated JWT session
+    // Generate authenticated JWT session and store hashed refreshToken before committing
     const { accessToken, refreshToken } = generateAccessAndRefreshTokens(
       targetUser,
       targetUser.role
@@ -700,6 +698,11 @@ export const acceptInvitation = async ({
 
     targetUser.refreshToken = hashRefreshToken(refreshToken);
     await targetUser.save({ validateBeforeSave: false, ...sessionOption });
+
+    if (useTransaction && session) {
+      await session.commitTransaction();
+      committed = true;
+    }
 
     // Trigger invitation accepted confirmation email
     const clientBaseUrl = config.CLIENT_URL;
@@ -728,9 +731,9 @@ export const acceptInvitation = async ({
       refreshToken,
     };
   } catch (error) {
-    if (useTransaction && session) {
+    if (useTransaction && session && !committed) {
       await session.abortTransaction();
-    } else {
+    } else if (!committed) {
       // Standalone rollback: revert invitation back to pending if user creation failed
       await Invitation.findByIdAndUpdate(invitation._id, {
         $set: { status: "pending", acceptedAt: null },
