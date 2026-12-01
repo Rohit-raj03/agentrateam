@@ -5,7 +5,7 @@ import { Button } from '../../../shared/components/ui/Button.jsx';
 
 export const InviteMember = ({ onInvite, onCancel }) => {
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('Team Member');
+  const [role, setRole] = useState('Member');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -39,7 +39,7 @@ export const InviteMember = ({ onInvite, onCancel }) => {
           onChange={(e) => setRole(e.target.value)}
           className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
         >
-          <option value="Team Member">Team Member</option>
+          <option value="Member">Member</option>
           <option value="Product Lead">Product Lead</option>
           <option value="Developer">Developer</option>
           <option value="Designer">Designer</option>

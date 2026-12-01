@@ -81,9 +81,9 @@ export const AccountSecuritySection = ({
           </div>
 
           {!emailVerified && (
-            <button className="text-xs font-bold text-primary hover:underline shrink-0">
-              Resend verification email
-            </button>
+            <span className="text-[11px] font-medium text-slate-400 shrink-0">
+              Verified automatically upon invitation or Google sign-in
+            </span>
           )}
         </div>
 

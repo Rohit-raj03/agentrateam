@@ -51,7 +51,7 @@ const PERMISSION_CONFIGS = [
   },
 ];
 
-const ROLES = ['Admin', 'Project Manager', 'Team Member'];
+const ROLES = ['Admin', 'Project Manager', 'Member'];
 
 /**
  * Feature Component: AdminRolesPermissions
@@ -62,13 +62,22 @@ export const AdminRolesPermissions = ({ permissions, onUpdatePermission }) => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h2 className="text-base font-bold text-slate-900">
-          Roles & Permissions Matrix
-        </h2>
-        <p className="text-xs text-slate-400 mt-0.5">
-          Configure granular access controls for each level of the organization.
-        </p>
+      <div className="space-y-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-900">
+            Roles &amp; Permissions Matrix
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Configure organization capability defaults for each role tier.
+          </p>
+        </div>
+
+        <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-[11px] text-indigo-900 flex items-center gap-2.5">
+          <Info size={15} className="text-primary shrink-0" />
+          <span>
+            Core authentication, Manager boundaries, and per-project ACLs (Owner / Admin / Member / Viewer) remain strictly enforced server-side.
+          </span>
+        </div>
       </div>
 
       {/* Role Summary Badges */}
@@ -102,7 +111,7 @@ export const AdminRolesPermissions = ({ permissions, onUpdatePermission }) => {
             <div className="w-7 h-7 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center font-bold">
               <Users size={16} />
             </div>
-            <h3 className="text-xs font-bold text-slate-900">Team Member</h3>
+            <h3 className="text-xs font-bold text-slate-900">Member</h3>
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
             Execute assigned tasks, tick subtasks, collaborate in messages, and upload file assets.

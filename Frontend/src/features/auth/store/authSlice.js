@@ -38,15 +38,21 @@ const authSlice = createSlice({
     },
     registerSuccess(state, action) {
       state.loading = false;
-      state.token = action.payload.token || action.payload.accessToken;
-      const rawUser = action.payload.user;
-      state.user = rawUser
-        ? { ...rawUser, id: rawUser.id || rawUser._id }
-        : null;
-      state.isAuthenticated = true;
-      state.authChecked = true;
+      const resolvedToken = action.payload?.token || action.payload?.accessToken || null;
+      const rawUser = action.payload?.user;
+      if (resolvedToken && rawUser) {
+        state.token = resolvedToken;
+        state.user = { ...rawUser, id: rawUser.id || rawUser._id };
+        state.isAuthenticated = true;
+        state.authChecked = true;
+        storage.set('auth_user', state.user);
+      } else {
+        state.token = null;
+        state.user = null;
+        state.isAuthenticated = false;
+        state.authChecked = true;
+      }
       state.error = null;
-      storage.set('auth_user', state.user);
     },
     updateUserProfile(state, action) {
       const updated = { ...state.user, ...action.payload };

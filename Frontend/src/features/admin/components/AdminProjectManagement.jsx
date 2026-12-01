@@ -7,6 +7,16 @@ import { AdminConfirmationModal } from "./AdminConfirmationModal.jsx";
 import { formatDate } from "../../../shared/utils/formatDate.js";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
 
+const canManageProjectOnClient = (project, user) => {
+  if (!user) return true; // Preserve default admin standalone usage
+  if (user.role === "admin") return true;
+  const uid = (user._id || user.id)?.toString();
+  if (!uid) return false;
+  const managerId = (project.manager?._id || project.manager?.id || project.manager)?.toString();
+  const ownerId = (project.owner?._id || project.owner?.id || project.owner)?.toString();
+  return managerId === uid || ownerId === uid;
+};
+
 /**
  * Feature Component: AdminProjectManagement
  * Layer: features/admin/components/
@@ -16,6 +26,7 @@ export const AdminProjectManagement = ({
   projects = [],
   onDeleteProject,
   onOpenCreateProject,
+  currentUser = null,
 }) => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
@@ -39,7 +50,9 @@ export const AdminProjectManagement = ({
         p.category?.toLowerCase().includes(q) ||
         p.description?.toLowerCase().includes(q);
 
-      const matchesStatus = statusFilter === "ALL" || p.status === statusFilter;
+      const normalizedStatus = String(p.status || "").toUpperCase().replace(/\s+/g, "_");
+      const matchesStatus =
+        statusFilter === "ALL" || normalizedStatus === statusFilter;
       return matchesSearch && matchesStatus;
     });
   }, [projects, searchQuery, statusFilter]);
@@ -96,7 +109,7 @@ export const AdminProjectManagement = ({
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold">
-          {["ALL", "ACTIVE", "IN_PROGRESS", "PLANNING", "COMPLETED"].map(
+          {["ALL", "ACTIVE", "IN_PROGRESS", "PLANNING", "ON_HOLD", "COMPLETED", "ARCHIVED"].map(
             (st) => (
               <button
                 key={st}
@@ -269,14 +282,16 @@ export const AdminProjectManagement = ({
                             <ExternalLink size={14} />
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => promptDelete(project)}
-                            title="Delete Project"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canManageProjectOnClient(project, currentUser) && (
+                            <button
+                              type="button"
+                              onClick={() => promptDelete(project)}
+                              title="Delete Project"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

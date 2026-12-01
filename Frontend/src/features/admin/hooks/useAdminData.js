@@ -2,7 +2,12 @@ import { useMemo, useEffect, useCallback, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   setUsers,
+  setAdminProjects,
+  setAdminTasks,
   setStats,
+  setAdminOverview,
+  setManagerDashboard,
+  setPermissionsMatrix,
   setLoading,
   setError,
   addUser as addUserAction,
@@ -10,6 +15,7 @@ import {
   toggleUserStatus as toggleUserStatusAction,
   removeUser as removeUserAction,
   updatePermission as updatePermissionAction,
+  setActivityLogs,
   addLog as addLogAction,
 } from '../store/adminSlice.js';
 import { adminService } from '../services/admin.service.js';
@@ -18,7 +24,6 @@ import { useTasks } from '../../tasks/hooks/useTasks.js';
 import { showToast as showAppToast } from '../../../shared/utils/toast.js';
 import { formatDateForInput } from '../../../shared/utils/formatDate.js';
 
-// Module-level deduplication and caching for admin API requests
 let inFlightAdminPromise = null;
 let lastAdminFetchTimestamp = 0;
 const ADMIN_CACHE_TTL_MS = 15000;
@@ -28,17 +33,23 @@ export const clearAdminCache = () => {
   lastAdminFetchTimestamp = 0;
 };
 
-// Normalize server user object to the shape expected by admin components
 const normalizeUser = (u) => {
   if (!u) return null;
   const rawRole = (u.role || '').toLowerCase();
-  let displayRole = 'Team Member';
+  let displayRole = 'Member';
   if (rawRole === 'admin') displayRole = 'Admin';
-  else if (rawRole === 'manager') displayRole = 'Project Manager';
+  else if (rawRole === 'manager') displayRole = 'Manager';
 
   const isActive = u.isActive !== undefined ? Boolean(u.isActive) : true;
-  const rawStatus = (u.status || '').toLowerCase();
-  const status = rawStatus === 'pending' ? 'pending' : isActive ? 'active' : 'inactive';
+  const rawStatus = (u.status || u.approvalStatus || '').toLowerCase();
+  const status =
+    rawStatus === 'revoked'
+      ? 'revoked'
+      : rawStatus === 'pending'
+      ? 'pending'
+      : isActive
+      ? 'active'
+      : 'inactive';
 
   return {
     id: u._id || u.id,
@@ -50,7 +61,10 @@ const normalizeUser = (u) => {
     rawRole: u.role,
     jobTitle: u.jobTitle || (displayRole === 'Admin' ? 'Administrator' : 'Contributor'),
     department: u.department || 'engineering',
-    team: u.department || u.team || 'Core Team',
+    responsibility: u.responsibility || '',
+    phone: u.phone || '',
+    location: u.location || '',
+    team: u.department || u.team || 'engineering',
     status,
     isActive,
     avatar: u.avatar || '',
@@ -62,7 +76,8 @@ const normalizeUser = (u) => {
 /**
  * Feature Hook: useAdminData
  * Layer: features/admin/hooks/
- * Responsibility: Coordinates all administrative datasets using centralized Redux Toolkit state and live backend APIs.
+ * Responsibility: Coordinates administrative monitoring datasets strictly via /api/admin/* endpoints
+ * (separated from personal workspace hooks).
  */
 export function useAdminData(options = {}) {
   const { autoFetch = true } = options;
@@ -71,12 +86,20 @@ export function useAdminData(options = {}) {
   const currentUserName =
     currentUser?.name || currentUser?.username || 'Administrator';
 
-  const { users, permissions, activityLogs, loading, error } = useSelector(
-    (state) => state.admin
-  );
+  const {
+    users,
+    adminProjects,
+    adminTasks,
+    adminOverview,
+    permissions,
+    activityLogs,
+    managerDashboard,
+    loading,
+    error,
+  } = useSelector((state) => state.admin);
 
-  const { allProjects, deleteProject } = useProjects({ autoFetch: false });
-  const { allTasks, updateTask, deleteTask } = useTasks({ autoFetch: false });
+  const { deleteProject } = useProjects({ autoFetch: false });
+  const { updateTask, deleteTask } = useTasks({ autoFetch: false });
 
   const usersRef = useRef(users);
   useEffect(() => {
@@ -108,7 +131,6 @@ export function useAdminData(options = {}) {
     [dispatch, currentUserName, currentUser?.avatar]
   );
 
-  // Fetch real users and telemetry stats from live backend APIs with caching and deduplication
   const fetchAdminData = useCallback(async (force = false) => {
     const isCacheValid =
       usersRef.current.length > 0 &&
@@ -128,10 +150,25 @@ export function useAdminData(options = {}) {
           dispatch(setLoading(true));
         }
 
-        const [usersRes, statsRes] = await Promise.allSettled([
+        const isAdminRole = currentUser?.role === 'admin';
+        const requests = [
           adminService.getUsers(),
-          adminService.getStats(),
-        ]);
+          adminService.getOverview(),
+          adminService.getAdminProjects({ limit: 100 }),
+          adminService.getAdminTasks({ limit: 100 }),
+          ...(isAdminRole
+            ? [adminService.getAuditLogs({ limit: 50 }), adminService.getPermissions()]
+            : []),
+        ];
+
+        const [
+          usersRes,
+          overviewRes,
+          projectsRes,
+          tasksRes,
+          auditLogsRes,
+          permissionsRes,
+        ] = await Promise.allSettled(requests);
 
         if (usersRes.status === 'fulfilled' && usersRes.value?.users) {
           const normalized = usersRes.value.users
@@ -141,14 +178,33 @@ export function useAdminData(options = {}) {
           lastAdminFetchTimestamp = Date.now();
         }
 
-        if (statsRes.status === 'fulfilled' && statsRes.value?.stats) {
-          dispatch(setStats(statsRes.value.stats));
+        if (overviewRes.status === 'fulfilled' && overviewRes.value?.dashboard) {
+          dispatch(setAdminOverview(overviewRes.value.dashboard));
+          dispatch(setStats(overviewRes.value.stats));
+          if (!isAdminRole) {
+            dispatch(setManagerDashboard(overviewRes.value.dashboard));
+          }
         }
 
-        if (usersRes.status === 'rejected' && statsRes.status === 'rejected') {
-          const rejectErr = usersRes.reason || statsRes.reason;
-          const msg = rejectErr?.message || 'Failed to load admin data';
-          dispatch(setError(msg));
+        if (projectsRes.status === 'fulfilled' && Array.isArray(projectsRes.value?.projects)) {
+          dispatch(setAdminProjects(projectsRes.value.projects));
+        }
+
+        if (tasksRes.status === 'fulfilled' && Array.isArray(tasksRes.value?.tasks)) {
+          dispatch(setAdminTasks(tasksRes.value.tasks));
+        }
+
+        if (auditLogsRes?.status === 'fulfilled' && Array.isArray(auditLogsRes.value?.logs)) {
+          dispatch(setActivityLogs(auditLogsRes.value.logs));
+        }
+
+        if (permissionsRes?.status === 'fulfilled' && permissionsRes.value?.permissions) {
+          dispatch(setPermissionsMatrix(permissionsRes.value.permissions));
+        }
+
+        if (usersRes.status === 'rejected' && overviewRes.status === 'rejected') {
+          const rejectErr = usersRes.reason || overviewRes.reason;
+          dispatch(setError(rejectErr?.message || 'Failed to load admin data'));
         }
 
         return { users: usersRef.current };
@@ -163,7 +219,7 @@ export function useAdminData(options = {}) {
     })();
 
     return inFlightAdminPromise;
-  }, [dispatch]);
+  }, [dispatch, currentUser?.role]);
 
   useEffect(() => {
     if (autoFetch) {
@@ -171,7 +227,6 @@ export function useAdminData(options = {}) {
     }
   }, [autoFetch, fetchAdminData]);
 
-  // 1. User Management Operations (Live Backend API + Redux)
   const addUser = useCallback(async (userData) => {
     try {
       const payload = {
@@ -181,12 +236,14 @@ export function useAdminData(options = {}) {
         role:
           userData.role === 'Admin'
             ? 'admin'
-            : userData.role === 'Project Manager'
+            : userData.role === 'Project Manager' || userData.role === 'Manager'
             ? 'manager'
             : 'member',
         jobTitle: userData.jobTitle,
         department: userData.department || '',
-        phone: userData.phone || '',
+        responsibility: userData.responsibility || '',
+        phone: userData.phone || userData.phoneNumber || '',
+        location: userData.location || 'Remote',
       };
 
       const res = await adminService.createUser(payload);
@@ -205,18 +262,26 @@ export function useAdminData(options = {}) {
 
   const updateUser = useCallback(async (userId, updatedFields) => {
     try {
+      const isManager = currentUser?.role === 'manager';
       let normalizedRole = updatedFields.role;
       if (normalizedRole === 'Admin') normalizedRole = 'admin';
       else if (normalizedRole === 'Manager' || normalizedRole === 'Project Manager') normalizedRole = 'manager';
-      else if (normalizedRole === 'Member' || normalizedRole === 'User') normalizedRole = 'member';
+      else if (normalizedRole === 'Member' || normalizedRole === 'Team Member' || normalizedRole === 'User') normalizedRole = 'member';
 
-      const payload = {
-        ...updatedFields,
-        ...(normalizedRole ? { role: normalizedRole } : {}),
-      };
+      const payload = { ...updatedFields };
+      if (isManager) {
+        delete payload.role;
+        delete payload.permissions;
+        delete payload.approvalStatus;
+      } else if (normalizedRole) {
+        payload.role = normalizedRole;
+      }
 
       await adminService.updateUser(userId, payload);
-      dispatch(updateUserAction({ id: userId, fields: updatedFields }));
+      const localUpdates = isManager
+        ? (({ role: _r, ...rest }) => rest)(updatedFields)
+        : updatedFields;
+      dispatch(updateUserAction({ id: userId, fields: localUpdates }));
       addLog(
         currentUserName,
         'updated user profile & credentials',
@@ -230,7 +295,7 @@ export function useAdminData(options = {}) {
       showToast(msg, 'error');
       throw err;
     }
-  }, [dispatch, currentUserName, addLog, showToast]);
+  }, [dispatch, currentUser?.role, currentUserName, addLog, showToast]);
 
   const toggleUserStatus = useCallback(async (userId) => {
     const targetUser = usersRef.current.find(
@@ -289,23 +354,48 @@ export function useAdminData(options = {}) {
     }
   }, [dispatch, currentUserName, addLog, showToast]);
 
-  // 2. Roles & Permissions Operations
-  const updatePermission = useCallback((role, permissionKey, value) => {
+  const updatePermission = useCallback(async (role, permissionKey, value) => {
     dispatch(updatePermissionAction({ role, permissionKey, value }));
-    addLog(
-      currentUserName,
-      `updated permissions for ${role}`,
-      permissionKey,
-      'Security'
-    );
-    showToast(`Permissions updated for role: ${role}`);
+    try {
+      const res = await adminService.updatePermission(role, permissionKey, value);
+      if (res?.permissions) {
+        dispatch(setPermissionsMatrix(res.permissions));
+      }
+      addLog(
+        currentUserName,
+        `updated permissions for ${role}`,
+        permissionKey,
+        'Security'
+      );
+      showToast(`Permissions updated for role: ${role}`);
+    } catch (err) {
+      showToast(
+        err?.message || err?.response?.data?.message || 'Failed to update permission',
+        'error'
+      );
+    }
   }, [dispatch, currentUserName, addLog, showToast]);
 
-  // 3. Computed Overview Metrics from real live data
   const metrics = useMemo(() => {
+    const summary = adminOverview?.summary;
+    if (summary) {
+      return {
+        totalUsers: summary.totalUsers ?? summary.totalEmployees ?? users.length,
+        activeUsers: summary.activeUsers ?? summary.activeEmployees ?? 0,
+        inactiveUsers: summary.inactiveUsers ?? summary.inactiveEmployees ?? 0,
+        totalProjects: summary.totalProjects ?? adminProjects.length,
+        activeProjects: summary.activeProjects ?? 0,
+        totalTasks: summary.totalTasks ?? adminTasks.length,
+        completedTasks: summary.completedTasks ?? 0,
+        pendingTasks: summary.pendingTasks ?? 0,
+        overdueTasks: summary.overdueTasks ?? 0,
+        invitationStats: summary.invitationStats || adminOverview?.invitationStats || null,
+      };
+    }
+
     const safeUsers = Array.isArray(users) ? users : [];
-    const safeProjects = Array.isArray(allProjects) ? allProjects : [];
-    const safeTasks = Array.isArray(allTasks) ? allTasks : [];
+    const safeProjects = Array.isArray(adminProjects) ? adminProjects : [];
+    const safeTasks = Array.isArray(adminTasks) ? adminTasks : [];
 
     const totalUsers = safeUsers.length;
     const activeUsers = safeUsers.filter((u) => u.status === 'active').length;
@@ -324,30 +414,35 @@ export function useAdminData(options = {}) {
     const overdueTasks = safeTasks.filter((t) => {
       const s = (t.status || '').toUpperCase();
       const isDone = s === 'COMPLETED' || s === 'DONE';
-      return !isDone && t.dueDate && t.dueDate < todayStr;
+      return !isDone && t.dueDate && formatDateForInput(t.dueDate) < todayStr;
     }).length;
 
     return {
       totalUsers,
       activeUsers,
+      inactiveUsers: Math.max(0, totalUsers - activeUsers),
       totalProjects,
       activeProjects,
       totalTasks,
       completedTasks,
+      pendingTasks: Math.max(0, totalTasks - completedTasks),
       overdueTasks,
     };
-  }, [users, allProjects, allTasks]);
+  }, [adminOverview, users, adminProjects, adminTasks]);
 
   return {
     users,
+    adminProjects,
+    adminTasks,
+    adminOverview,
     permissions,
     activityLogs,
+    managerDashboard,
     metrics,
-    allProjects,
-    allTasks,
     loading,
     error,
     showToast,
+    refetch: fetchAdminData,
     addUser,
     updateUser,
     toggleUserStatus,
@@ -357,7 +452,6 @@ export function useAdminData(options = {}) {
     updateTask,
     deleteTask,
     addLog,
-    refetch: fetchAdminData,
   };
 }
 

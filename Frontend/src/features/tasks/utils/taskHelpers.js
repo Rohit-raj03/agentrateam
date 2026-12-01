@@ -55,3 +55,31 @@ export const sanitizeSubtasks = (subtasks) => {
       return clean;
     });
 };
+
+export const getEntityId = (entity) => {
+  if (!entity) return "";
+  if (typeof entity === "string") return entity;
+  return (entity._id || entity.id || entity.user?._id || entity.user?.id || entity.user || "").toString();
+};
+
+export const isTaskCompleted = (task) => {
+  const s = (task?.status || "").toUpperCase();
+  return s === "COMPLETED" || s === "DONE";
+};
+
+export const isUserTask = (task, userId) => {
+  if (!task || !userId) return false;
+  const uid = String(userId);
+  if (getEntityId(task.creator) === uid) return true;
+  if (Array.isArray(task.assignees)) {
+    return task.assignees.some((a) => getEntityId(a) === uid);
+  }
+  return false;
+};
+
+export const getPersonalizedDashboardTasks = (tasks = [], user) => {
+  if (!Array.isArray(tasks) || !user) return [];
+  const uid = getEntityId(user);
+  if (!uid) return [];
+  return tasks.filter((t) => isUserTask(t, uid));
+};

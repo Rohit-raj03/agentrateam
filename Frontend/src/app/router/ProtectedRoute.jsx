@@ -120,7 +120,7 @@ export const ProtectedRoute = ({ allowedRoles }) => {
               </span>{" "}
               with the role{" "}
               <span className="font-semibold text-slate-800 capitalize">
-                "{effectiveRole || "Team Member"}"
+                "{effectiveRole || "Member"}"
               </span>
               . This section is restricted to{" "}
               <span className="font-semibold text-primary capitalize">

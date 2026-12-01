@@ -450,6 +450,7 @@ export const CreateTaskForm = ({
           {/* Attachments Dropzone */}
           <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
             <TaskAttachmentsUploader
+              taskId={initialData?.id || initialData?._id || null}
               attachments={formData.attachments}
               onChange={(newAttachments) =>
                 setFormData({ ...formData, attachments: newAttachments })
@@ -758,7 +759,7 @@ export const CreateTaskForm = ({
           variant="secondary"
           onClick={handleCancel}
           disabled={submitting}
-          className="w-full sm:w-auto !px-6 !py-2.5 rounded-2xl text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-800 border-slate-200"
+          className="w-full sm:w-auto px-6! py-2.5! rounded-2xl text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-800 border-slate-200"
         >
           Cancel
         </Button>
@@ -768,7 +769,7 @@ export const CreateTaskForm = ({
         type="submit"
         variant="primary"
         disabled={submitting}
-        className="w-full sm:w-auto !px-8 !py-2.5 rounded-2xl text-xs font-bold shadow-md shadow-indigo-200 flex items-center justify-center gap-2"
+        className="w-full sm:w-auto px-8! py-2.5! rounded-2xl text-xs font-bold shadow-md shadow-indigo-200 flex items-center justify-center gap-2"
       >
         {submitting ? (
           <>

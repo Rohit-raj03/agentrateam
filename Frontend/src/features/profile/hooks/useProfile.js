@@ -27,7 +27,7 @@ export function useProfile() {
     bio: u?.bio || '',
     location: u?.location || 'Remote',
     timeZone: u?.timezone || 'UTC (GMT+0:00)',
-    emailVerified: true,
+    emailVerified: u?.isEmailVerified !== undefined ? Boolean(u.isEmailVerified) : false,
     twoFactorEnabled: Boolean(u?.twoFactorEnabled),
   });
 
@@ -60,7 +60,6 @@ export function useProfile() {
     const trackedKeys = [
       'fullName',
       'username',
-      'email',
       'phoneNumber',
       'department',
       'responsibility',

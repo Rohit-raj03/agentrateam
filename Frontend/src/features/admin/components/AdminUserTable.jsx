@@ -26,6 +26,7 @@ export const AdminUserTable = ({
   onEditUser,
   onToggleStatus,
   onDeleteUser,
+  isManager = false,
 }) => {
   return (
     <div className="bg-white rounded-3xl border border-slate-100/90 shadow-sm overflow-hidden">
@@ -36,7 +37,7 @@ export const AdminUserTable = ({
               <th className="py-3.5 px-4">Name & Username</th>
               <th className="py-3.5 px-4">Email Address</th>
               <th className="py-3.5 px-4">Role</th>
-              <th className="py-3.5 px-4">Team</th>
+              <th className="py-3.5 px-4">Department</th>
               <th className="py-3.5 px-4">Status</th>
               <th className="py-3.5 px-4">Last Active</th>
               <th className="py-3.5 px-4 text-right">Actions</th>
@@ -87,7 +88,7 @@ export const AdminUserTable = ({
                         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                           user.role === 'Admin'
                             ? 'bg-purple-50 text-purple-700 border border-purple-100'
-                            : user.role === 'Project Manager'
+                            : user.role === 'Manager' || user.role === 'Project Manager'
                             ? 'bg-blue-50 text-primary border border-blue-100'
                             : 'bg-slate-100 text-slate-700'
                         }`}
@@ -97,10 +98,10 @@ export const AdminUserTable = ({
                       </span>
                     </td>
 
-                    {/* Team */}
+                    {/* Department */}
                     <td className="py-3.5 px-4">
-                      <span className="font-semibold text-slate-700">
-                        {user.team}
+                      <span className="font-semibold text-slate-700 capitalize">
+                        {user.department || user.team}
                       </span>
                       <p className="text-[10px] text-slate-400">
                         {user.jobTitle || 'Contributor'}
@@ -113,6 +114,8 @@ export const AdminUserTable = ({
                         className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                           user.status === 'pending'
                             ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                            : user.status === 'revoked'
+                            ? 'bg-slate-100 text-slate-600 border border-slate-200'
                             : isActive
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
                             : 'bg-rose-50 text-rose-700 border border-rose-100'
@@ -122,6 +125,8 @@ export const AdminUserTable = ({
                           className={`w-1.5 h-1.5 rounded-full ${
                             user.status === 'pending'
                               ? 'bg-amber-500'
+                              : user.status === 'revoked'
+                              ? 'bg-slate-400'
                               : isActive
                               ? 'bg-emerald-500'
                               : 'bg-rose-500'
@@ -130,6 +135,8 @@ export const AdminUserTable = ({
                         <span>
                           {user.status === 'pending'
                             ? 'Pending'
+                            : user.status === 'revoked'
+                            ? 'Revoked'
                             : isActive
                             ? 'Active'
                             : 'Deactivated'}
@@ -155,51 +162,57 @@ export const AdminUserTable = ({
                           <Eye size={14} />
                         </button>
 
-                        {/* Edit */}
-                        <button
-                          type="button"
-                          onClick={() => onEditUser(user)}
-                          title="Edit User"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-indigo-50 transition-colors"
-                        >
-                          <Edit2 size={14} />
-                        </button>
-
-                        {/* Approve / Activate / Deactivate */}
-                        {user.status === 'pending' ? (
+                        {/* Edit (Managers may only edit Member/Employee accounts) */}
+                        {(!isManager || (user.rawRole || '').toLowerCase() === 'member' || user.role === 'Member') && (
                           <button
                             type="button"
-                            onClick={() => onToggleStatus(user)}
-                            title="Approve & Activate Member"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors font-semibold text-[11px] cursor-pointer"
+                            onClick={() => onEditUser(user)}
+                            title="Edit User"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-indigo-50 transition-colors"
                           >
-                            <UserCheck size={13} className="text-emerald-600" />
-                            <span>Approve</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onToggleStatus(user)}
-                            title={isActive ? 'Deactivate User' : 'Activate User'}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                              isActive
-                                ? 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
-                                : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'
-                            }`}
-                          >
-                            {isActive ? <UserX size={14} /> : <UserCheck size={14} />}
+                            <Edit2 size={14} />
                           </button>
                         )}
 
-                        {/* Delete */}
-                        <button
-                          type="button"
-                          onClick={() => onDeleteUser(user)}
-                          title="Delete User Permanently"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {/* Approve / Activate / Deactivate (Managers may only toggle Member/Employee accounts) */}
+                        {(!isManager || (user.rawRole || '').toLowerCase() === 'member' || user.role === 'Member') && (
+                          user.status === 'pending' ? (
+                            <button
+                              type="button"
+                              onClick={() => onToggleStatus(user)}
+                              title="Approve & Activate Member"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors font-semibold text-[11px] cursor-pointer"
+                            >
+                              <UserCheck size={13} className="text-emerald-600" />
+                              <span>Approve</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onToggleStatus(user)}
+                              title={isActive ? 'Deactivate User' : 'Activate User'}
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                isActive
+                                  ? 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
+                                  : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'
+                              }`}
+                            >
+                              {isActive ? <UserX size={14} /> : <UserCheck size={14} />}
+                            </button>
+                          )
+                        )}
+
+                        {/* Delete (Admin only) */}
+                        {!isManager && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteUser(user)}
+                            title="Delete User Permanently"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -18,7 +18,7 @@ const INITIAL_ROLE_PERMISSIONS = {
     view_analytics: true,
     manage_settings: false,
   },
-  'Team Member': {
+  Member: {
     manage_users: false,
     manage_projects: true,
     manage_tasks: true,
@@ -32,7 +32,11 @@ const adminSlice = createSlice({
   name: 'admin',
   initialState: {
     users: [],
+    adminProjects: [],
+    adminTasks: [],
     stats: null,
+    adminOverview: null,
+    managerDashboard: null,
     permissions: INITIAL_ROLE_PERMISSIONS,
     activityLogs: [],
     loading: false,
@@ -42,8 +46,25 @@ const adminSlice = createSlice({
     setUsers(state, action) {
       state.users = action.payload || [];
     },
+    setAdminProjects(state, action) {
+      state.adminProjects = Array.isArray(action.payload) ? action.payload : [];
+    },
+    setAdminTasks(state, action) {
+      state.adminTasks = Array.isArray(action.payload) ? action.payload : [];
+    },
     setStats(state, action) {
       state.stats = action.payload;
+    },
+    setAdminOverview(state, action) {
+      state.adminOverview = action.payload;
+    },
+    setManagerDashboard(state, action) {
+      state.managerDashboard = action.payload;
+    },
+    setPermissionsMatrix(state, action) {
+      if (action.payload && typeof action.payload === 'object') {
+        state.permissions = action.payload;
+      }
     },
     setLoading(state, action) {
       state.loading = action.payload;
@@ -84,6 +105,9 @@ const adminSlice = createSlice({
         state.permissions[role][permissionKey] = value;
       }
     },
+    setActivityLogs(state, action) {
+      state.activityLogs = Array.isArray(action.payload) ? action.payload : [];
+    },
     addLog(state, action) {
       state.activityLogs.unshift({
         id: `log-${Date.now()}`,
@@ -95,7 +119,11 @@ const adminSlice = createSlice({
   extraReducers: (builder) => {
     builder.addCase(logout, () => ({
       users: [],
+      adminProjects: [],
+      adminTasks: [],
       stats: null,
+      adminOverview: null,
+      managerDashboard: null,
       permissions: INITIAL_ROLE_PERMISSIONS,
       activityLogs: [],
       loading: false,
@@ -106,7 +134,12 @@ const adminSlice = createSlice({
 
 export const {
   setUsers,
+  setAdminProjects,
+  setAdminTasks,
   setStats,
+  setAdminOverview,
+  setManagerDashboard,
+  setPermissionsMatrix,
   setLoading,
   setError,
   addUser,
@@ -114,6 +147,7 @@ export const {
   toggleUserStatus,
   removeUser,
   updatePermission,
+  setActivityLogs,
   addLog,
 } = adminSlice.actions;
 

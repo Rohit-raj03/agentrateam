@@ -2,10 +2,17 @@ import React, { useState, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { FolderKanban, Plus, Search, Crown, ArrowUpRight } from "lucide-react";
 import { useProjects } from "../../projects/hooks/useProjects.js";
+import { useTasks } from "../../tasks/hooks/useTasks.js";
+import { useAuth } from "../../auth/hooks/useAuth.js";
 import { CreateProjectModal } from "../../projects/components/CreateProjectModal.jsx";
 import { Badge } from "../../../shared/components/ui/Badge.jsx";
 import { ROUTES } from "../../../shared/constants/routes.js";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
+import {
+  getEntityId,
+  getPersonalizedDashboardTasks,
+  isTaskCompleted,
+} from "../../tasks/utils/taskHelpers.js";
 
 const STATUS_VARIANTS = {
   ACTIVE: "success",
@@ -23,23 +30,41 @@ const STATUS_VARIANTS = {
  * - Search & Filter
  * - Quick navigation to Project Details
  */
-export const DashboardProjectsWidget = () => {
+export const DashboardProjectsWidget = ({ personalProjects = null }) => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { allProjects, addProject } = useProjects();
+  const { allTasks = [] } = useTasks();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+
+  const myTasks = useMemo(
+    () => getPersonalizedDashboardTasks(allTasks, user),
+    [allTasks, user]
+  );
+
+  const personalProgressMap = useMemo(() => {
+    const map = new Map();
+    if (Array.isArray(personalProjects)) {
+      personalProjects.forEach((p) => {
+        map.set(getEntityId(p), p);
+      });
+    }
+    return map;
+  }, [personalProjects]);
 
   const filteredProjects = useMemo(() => {
     let list = allProjects || [];
 
     if (filter === "ACTIVE") {
-      list = list.filter(
-        (p) => p.status === "ACTIVE" || p.status === "IN_PROGRESS",
-      );
+      list = list.filter((p) => {
+        const s = (p.status || "").toUpperCase();
+        return s === "ACTIVE" || s === "IN_PROGRESS";
+      });
     } else if (filter === "COMPLETED") {
       list = list.filter(
-        (p) => p.status === "COMPLETED" || p.status === "Done",
+        (p) => (p.status || "").toUpperCase() === "COMPLETED",
       );
     }
 
@@ -76,15 +101,14 @@ export const DashboardProjectsWidget = () => {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold text-slate-900">
-                Projects Overview
+                My Active Projects
               </h3>
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                 {allProjects.length} Total
               </span>
             </div>
             <p className="text-[11px] text-slate-400">
-              Track active projects, task completion progress, and allocated
-              team members.
+              Projects you belong to and your personal task completion progress in each.
             </p>
           </div>
         </div>
@@ -150,13 +174,25 @@ export const DashboardProjectsWidget = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredProjects.slice(0, 4).map((project) => {
             const members = project.members || [];
+            const projectId = getEntityId(project);
             const owner =
               members.find((m) => m.role === "Owner") ||
               (project.owner ? { name: project.owner.name || "Owner" } : null);
-            const totalTasks = project.tasksCount || 0;
-            const completedTasks = project.completedTasksCount || 0;
+            const serverProjectStat = personalProgressMap.get(projectId);
+            const myProjectTasks = myTasks.filter(
+              (t) => getEntityId(t.projectId || t.project) === projectId
+            );
+            const totalTasks =
+              myProjectTasks.length > 0 || !serverProjectStat
+                ? myProjectTasks.length
+                : serverProjectStat.tasksCount || 0;
+            const completedTasks =
+              myProjectTasks.length > 0 || !serverProjectStat
+                ? myProjectTasks.filter(isTaskCompleted).length
+                : serverProjectStat.completedTasksCount || 0;
             const pendingTasks = Math.max(0, totalTasks - completedTasks);
-            const progress = project.progress || 0;
+            const progress =
+              totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
             return (
               <div
@@ -206,7 +242,7 @@ export const DashboardProjectsWidget = () => {
                 <div className="space-y-1.5 pt-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-slate-500">
-                      Completion Progress
+                      My Task Progress
                     </span>
                     <span className="font-bold text-slate-700">
                       {progress}%

@@ -21,6 +21,7 @@ export const AdminUserFormModal = ({
   title,
   submitLabel,
   loading = false,
+  allowRoleSelection = true,
 }) => {
   if (!isOpen) return null;
 
@@ -123,19 +124,42 @@ export const AdminUserFormModal = ({
 
             <div className="space-y-1">
               <label className="font-bold text-slate-700">
-                System Role <span className="text-rose-500">*</span>
+                System Role {allowRoleSelection && <span className="text-rose-500">*</span>}
               </label>
-              <select
-                required
-                value={formData.role || "Member"}
-                onChange={(e) => onFieldChange("role", e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                <option value="Admin">Admin</option>
-                <option value="Manager">Manager</option>
-                <option value="Member">Member</option>
-              </select>
+              {allowRoleSelection ? (
+                <select
+                  required
+                  value={formData.role || "Member"}
+                  onChange={(e) => onFieldChange("role", e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
+                >
+                  <option value="Admin">Admin</option>
+                  <option value="Manager">Manager</option>
+                  <option value="Member">Member</option>
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  readOnly
+                  disabled
+                  value="Member (Admin Controlled)"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 font-medium cursor-not-allowed"
+                />
+              )}
             </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="font-bold text-slate-700">
+              Team &amp; Business Role
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Frontend Squad Lead, QA Coordinator"
+              value={formData.responsibility || ""}
+              onChange={(e) => onFieldChange("responsibility", e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
           </div>
 
           {/* Row 3: Department & Job Title (Dependent Select) */}
@@ -186,6 +210,34 @@ export const AdminUserFormModal = ({
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          {/* Row 4: Phone & Location */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="font-bold text-slate-700">Phone Number</label>
+              <input
+                type="tel"
+                placeholder="e.g. +1 555 234 5678"
+                value={formData.phone ?? formData.phoneNumber ?? ""}
+                onChange={(e) => {
+                  onFieldChange("phone", e.target.value);
+                  onFieldChange("phoneNumber", e.target.value);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-700">Location</label>
+              <input
+                type="text"
+                placeholder="e.g. Remote, Bengaluru, New York"
+                value={formData.location ?? ""}
+                onChange={(e) => onFieldChange("location", e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
             </div>
           </div>
 

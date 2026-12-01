@@ -193,6 +193,12 @@ export const MemberSelector = ({
     if (typeof transformOnAdd === "function") {
       newMember = transformOnAdd(user, initialRole);
     } else {
+      const VALID_PROJECT_ROLES = new Set(["owner", "admin", "member", "viewer"]);
+      const existingAclRole =
+        typeof user.role === "string" && VALID_PROJECT_ROLES.has(user.role.toLowerCase())
+          ? user.role.charAt(0).toUpperCase() + user.role.slice(1).toLowerCase()
+          : "Member";
+
       newMember = {
         id: uId,
         _id: uId,
@@ -200,7 +206,8 @@ export const MemberSelector = ({
         email: user.email || user.user?.email,
         username: user.username || user.user?.username,
         avatar: user.avatar || user.user?.avatar,
-        role: user.role || "Member",
+        jobTitle: user.jobTitle || user.user?.jobTitle || "",
+        role: existingAclRole,
         projectRole: initialRole,
         projectRoles: [initialRole],
         tags: [initialRole],

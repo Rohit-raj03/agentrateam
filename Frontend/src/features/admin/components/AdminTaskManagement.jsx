@@ -6,7 +6,52 @@ import {
   formatDateForInput,
 } from "../../../shared/utils/formatDate.js";
 
-import { AdminConfirmationModal } from "./AdminConfirmationModal.jsx";
+import { DestructiveReasonModal } from "../../../shared/components/ui/DestructiveReasonModal.jsx";
+import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
+
+const getTaskPermissionsForUser = (task, user, projects = []) => {
+  if (!user || user.role === "admin") {
+    return { canEdit: true, canDelete: true };
+  }
+  const uid = (user._id || user.id)?.toString();
+  if (!uid) return { canEdit: false, canDelete: false };
+
+  const taskProjectId = (task.project?._id || task.project?.id || task.project)?.toString();
+  const matchedProject =
+    (typeof task.project === "object" && task.project?.members ? task.project : null) ||
+    projects.find((p) => (p.id || p._id)?.toString() === taskProjectId);
+
+  let isProjectManager = false;
+  let isViewer = false;
+  if (matchedProject) {
+    const mId = (matchedProject.manager?._id || matchedProject.manager?.id || matchedProject.manager)?.toString();
+    const oId = (matchedProject.owner?._id || matchedProject.owner?.id || matchedProject.owner)?.toString();
+    if (mId === uid || oId === uid) {
+      isProjectManager = true;
+    } else if (Array.isArray(matchedProject.members)) {
+      const entry = matchedProject.members.find((m) => {
+        const memberUid = (m?.user?._id || m?.user?.id || m?.user || m?._id || m)?.toString();
+        return memberUid === uid;
+      });
+      if (entry && typeof entry === "object") {
+        const pRole = String(entry.role || "").toLowerCase();
+        if (pRole === "owner" || pRole === "admin") isProjectManager = true;
+        if (pRole === "viewer") isViewer = true;
+      }
+    }
+  }
+
+  const creatorId = (task.creator?._id || task.creator?.id || task.creator)?.toString();
+  const isCreator = creatorId === uid;
+  const isAssignee =
+    Array.isArray(task.assignees) &&
+    task.assignees.some((a) => (a?._id || a?.id || a)?.toString() === uid);
+
+  return {
+    canEdit: !isViewer && (isProjectManager || isCreator || isAssignee),
+    canDelete: !isViewer && (isProjectManager || isCreator),
+  };
+};
 
 /**
  * Feature Component: AdminTaskManagement
@@ -15,6 +60,8 @@ import { AdminConfirmationModal } from "./AdminConfirmationModal.jsx";
  */
 export const AdminTaskManagement = ({
   tasks = [],
+  projects = [],
+  currentUser = null,
   onUpdateTask,
   onDeleteTask,
   onOpenCreateTask,
@@ -25,13 +72,9 @@ export const AdminTaskManagement = ({
   const [statusFilter, setStatusFilter] = useState(initialFilter);
   const [priorityFilter, setPriorityFilter] = useState("ALL");
 
-  const [confirmModal, setConfirmModal] = useState({
-    isOpen: false,
-    title: "",
-    message: "",
-    confirmLabel: "",
-    onConfirm: () => {},
-  });
+  const [deletingTask, setDeletingTask] = useState(null);
+  const [isDeletingTask, setIsDeletingTask] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const todayStr = formatDateForInput(new Date());
 
@@ -45,18 +88,21 @@ export const AdminTaskManagement = ({
         t.assignedTo?.toLowerCase().includes(q) ||
         t.projectName?.toLowerCase().includes(q);
 
-      const isDone = t.status === "COMPLETED" || t.status === "Done";
-      const isOverdue = !isDone && t.dueDate && t.dueDate < todayStr;
+      const upperStatus = String(t.status || "").toUpperCase();
+      const isDone = upperStatus === "COMPLETED" || upperStatus === "DONE";
+      const dueStr = t.dueDate ? formatDateForInput(t.dueDate) : "";
+      const isOverdue = !isDone && Boolean(dueStr) && dueStr < todayStr;
 
       let matchesStatus = true;
       if (statusFilter === "OVERDUE") {
         matchesStatus = isOverdue;
       } else if (statusFilter !== "ALL") {
-        matchesStatus = t.status === statusFilter;
+        matchesStatus = upperStatus === statusFilter;
       }
 
       const matchesPriority =
-        priorityFilter === "ALL" || t.priority === priorityFilter;
+        priorityFilter === "ALL" ||
+        String(t.priority || "").toUpperCase() === priorityFilter;
 
       return matchesSearch && matchesStatus && matchesPriority;
     });
@@ -71,13 +117,24 @@ export const AdminTaskManagement = ({
   };
 
   const promptDelete = (task) => {
-    setConfirmModal({
-      isOpen: true,
-      title: `Delete Task: "${task.title}"?`,
-      message: `Are you sure you want to delete this task? It will be removed from all projects and assignees.`,
-      confirmLabel: "Delete Task Permanently",
-      onConfirm: () => onDeleteTask(task.id),
-    });
+    setDeleteError("");
+    setDeletingTask(task);
+  };
+
+  const handleConfirmDeleteTask = async (reason) => {
+    if (!deletingTask || isDeletingTask) return;
+    setIsDeletingTask(true);
+    setDeleteError("");
+    try {
+      await onDeleteTask(deletingTask.id || deletingTask._id, reason);
+      setDeletingTask(null);
+    } catch (err) {
+      setDeleteError(
+        err?.response?.data?.message || err?.message || "Failed to delete task."
+      );
+    } finally {
+      setIsDeletingTask(false);
+    }
   };
 
   return (
@@ -189,10 +246,18 @@ export const AdminTaskManagement = ({
             <tbody className="divide-y divide-slate-100">
               {filteredTasks.length > 0 ? (
                 filteredTasks.map((task) => {
+                  const upperStatus = String(task.status || "").toUpperCase();
                   const isDone =
-                    task.status === "COMPLETED" || task.status === "Done";
-                  const isOverdue =
-                    !isDone && task.dueDate && task.dueDate < todayStr;
+                    upperStatus === "COMPLETED" || upperStatus === "DONE";
+                  const dueStr = task.dueDate
+                    ? formatDateForInput(task.dueDate)
+                    : "";
+                  const isOverdue = !isDone && Boolean(dueStr) && dueStr < todayStr;
+                  const { canEdit, canDelete } = getTaskPermissionsForUser(
+                    task,
+                    currentUser,
+                    projects
+                  );
 
                   return (
                     <tr
@@ -216,10 +281,11 @@ export const AdminTaskManagement = ({
                         <select
                           aria-label={`Change status for ${task.title}`}
                           value={task.status}
+                          disabled={!canEdit}
                           onChange={(e) =>
                             handleQuickStatus(task, e.target.value)
                           }
-                          className="px-2.5 py-1 rounded-xl border border-slate-200 text-[11px] font-semibold bg-white text-slate-700 cursor-pointer focus:ring-1 focus:ring-primary"
+                          className="px-2.5 py-1 rounded-xl border border-slate-200 text-[11px] font-semibold bg-white text-slate-700 cursor-pointer focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           <option value="TODO">To Do</option>
                           <option value="IN_PROGRESS">In Progress</option>
@@ -233,10 +299,11 @@ export const AdminTaskManagement = ({
                         <select
                           aria-label={`Change priority for ${task.title}`}
                           value={task.priority}
+                          disabled={!canEdit}
                           onChange={(e) =>
                             handleQuickPriority(task, e.target.value)
                           }
-                          className="px-2.5 py-1 rounded-xl border border-slate-200 text-[11px] font-semibold bg-white text-slate-700 cursor-pointer focus:ring-1 focus:ring-primary"
+                          className="px-2.5 py-1 rounded-xl border border-slate-200 text-[11px] font-semibold bg-white text-slate-700 cursor-pointer focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           <option value="LOW">Low</option>
                           <option value="MEDIUM">Medium</option>
@@ -249,10 +316,12 @@ export const AdminTaskManagement = ({
                       <td className="py-3.5 px-4">
                         {task.assignees && task.assignees.length > 0 ? (
                           <div className="flex items-center gap-1.5">
-                            <img
+                            <Avatar
                               src={task.assignees[0].avatar}
-                              alt={task.assignees[0].name}
-                              className="w-5 h-5 rounded-full object-cover"
+                              name={task.assignees[0].name}
+                              email={task.assignees[0].email}
+                              size="xs"
+                              className="w-5 h-5"
                             />
                             <span className="font-semibold text-slate-700 truncate max-w-30">
                               {task.assignees[0].name}
@@ -299,14 +368,16 @@ export const AdminTaskManagement = ({
                             <Eye size={14} />
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => promptDelete(task)}
-                            title="Delete Task"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => promptDelete(task)}
+                              title="Delete Task"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -324,13 +395,21 @@ export const AdminTaskManagement = ({
         </div>
       </div>
 
-      <AdminConfirmationModal
-        isOpen={confirmModal.isOpen}
-        title={confirmModal.title}
-        message={confirmModal.message}
-        confirmLabel={confirmModal.confirmLabel}
-        onConfirm={confirmModal.onConfirm}
-        onClose={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
+      <DestructiveReasonModal
+        isOpen={Boolean(deletingTask)}
+        onClose={() => {
+          if (!isDeletingTask) {
+            setDeletingTask(null);
+            setDeleteError("");
+          }
+        }}
+        onConfirm={handleConfirmDeleteTask}
+        title={deletingTask ? `Delete Task: "${deletingTask.title}"?` : "Delete Task?"}
+        itemName={deletingTask?.title || "this task"}
+        impactDescription="It will be permanently removed from all projects and assignees, and logged in the audit trail."
+        confirmLabel="Delete Task Permanently"
+        isDeleting={isDeletingTask}
+        apiError={deleteError}
       />
     </div>
   );

@@ -46,9 +46,10 @@ export const ProjectsPage = () => {
 
   // Metrics
   const totalProjects = allProjects.length;
-  const activeProjects = allProjects.filter(
-    (p) => p.status === "ACTIVE",
-  ).length;
+  const activeProjects = allProjects.filter((p) => {
+    const s = String(p.status || "").toUpperCase();
+    return s === "ACTIVE" || s === "IN_PROGRESS";
+  }).length;
   const totalTasks = allProjects.reduce(
     (acc, p) => acc + (p.tasksCount || 0),
     0,
@@ -139,7 +140,9 @@ export const ProjectsPage = () => {
             { id: "ACTIVE", label: "Active" },
             { id: "IN_PROGRESS", label: "In Progress" },
             { id: "PLANNING", label: "Planning" },
+            { id: "ON_HOLD", label: "On Hold" },
             { id: "COMPLETED", label: "Completed" },
+            { id: "ARCHIVED", label: "Archived" },
           ].map((tab) => (
             <button
               key={tab.id}

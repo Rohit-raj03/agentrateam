@@ -17,6 +17,7 @@ export const InvitationTable = ({
   onRevoke,
   onApprove,
   actionLoadingId = null,
+  readOnly = false,
 }) => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -53,7 +54,7 @@ export const InvitationTable = ({
 
         {/* Status Filter Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {["ALL", "PENDING", "ACCEPTED", "EXPIRED", "REVOKED"].map((st) => (
+          {["ALL", "PENDING", "ACCEPTED", "EXPIRED", "REVOKED", "CANCELLED"].map((st) => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
@@ -79,13 +80,13 @@ export const InvitationTable = ({
               <th className="px-5 py-3.5">Status</th>
               <th className="px-5 py-3.5">Expires</th>
               <th className="px-5 py-3.5">Invited By</th>
-              <th className="px-5 py-3.5 text-right">Actions</th>
+              {!readOnly && <th className="px-5 py-3.5 text-right">Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {isLoading ? (
               <tr>
-                <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
+                <td colSpan={readOnly ? 5 : 6} className="px-5 py-12 text-center text-slate-400">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <Loader2 size={24} className="animate-spin text-primary" />
                     <p className="text-sm font-medium">Loading employee invitations...</p>
@@ -94,7 +95,7 @@ export const InvitationTable = ({
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
+                <td colSpan={readOnly ? 5 : 6} className="px-5 py-12 text-center text-slate-400">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
                       <Mail size={22} />
@@ -184,7 +185,8 @@ export const InvitationTable = ({
                     </td>
 
                     {/* Actions */}
-                    <td className="px-5 py-3.5 text-right">
+                    {!readOnly && (
+                      <td className="px-5 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         {/* Approve Action */}
                         {isPending && onApprove && (
@@ -239,6 +241,7 @@ export const InvitationTable = ({
                         )}
                       </div>
                     </td>
+                    )}
                   </tr>
                 );
               })

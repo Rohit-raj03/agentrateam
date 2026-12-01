@@ -23,6 +23,7 @@ import {
  */
 export const PersonalInfoForm = ({ formData, errors, onChange }) => {
   const timezones = [
+    "UTC (GMT+0:00)",
     "America/Los_Angeles (GMT-7:00)",
     "America/New_York (GMT-4:00)",
     "Europe/London (GMT+1:00)",
@@ -56,7 +57,8 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
           Personal Information
         </h3>
         <p className="text-xs text-slate-400 mt-0.5">
-          Update your personal details, department, responsibility, contact info, and workspace presence.
+          Update your personal details, department, responsibility, contact
+          info, and workspace presence.
         </p>
       </div>
 
@@ -75,7 +77,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.fullName}
               onChange={(e) => onChange("fullName", e.target.value)}
               placeholder="e.g. Angelina Davis"
-              className={`w-full pl-10 pr-4 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-slate-900 rounded-2xl border ${
+              className={`w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border ${
                 errors.fullName
                   ? "border-rose-400 focus:border-rose-500"
                   : "border-slate-200/80 focus:border-indigo-400"
@@ -95,7 +97,9 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
             <label className="block text-xs font-bold text-slate-700">
               Username
             </label>
-            <span className="text-[10px] text-slate-400 font-medium">Optional</span>
+            <span className="text-[10px] text-slate-400 font-medium">
+              Optional
+            </span>
           </div>
           <div className="relative">
             <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
@@ -106,7 +110,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.username}
               onChange={(e) => onChange("username", e.target.value)}
               placeholder="e.g. angelina"
-              className={`w-full pl-10 pr-4 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-slate-900 rounded-2xl border ${
+              className={`w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border ${
                 errors.username
                   ? "border-rose-400 focus:border-rose-500"
                   : "border-slate-200/80 focus:border-indigo-400"
@@ -123,7 +127,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
         {/* Email Address */}
         <div className="space-y-1.5">
           <label className="block text-xs font-bold text-slate-700">
-            Email Address <span className="text-rose-500">*</span>
+            Email Address
           </label>
           <div className="relative">
             <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
@@ -132,20 +136,15 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => onChange("email", e.target.value)}
+              readOnly
+              disabled
               placeholder="you@agentrazira.io"
-              className={`w-full pl-10 pr-4 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-slate-900 rounded-2xl border ${
-                errors.email
-                  ? "border-rose-400 focus:border-rose-500"
-                  : "border-slate-200/80 focus:border-indigo-400"
-              } focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all`}
+              className="w-full pl-10 pr-4 py-2.5 bg-slate-100 text-xs font-semibold text-slate-500 rounded-2xl border border-slate-200/80 cursor-not-allowed"
             />
           </div>
-          {errors.email && (
-            <p className="text-[11px] text-rose-500 font-medium">
-              {errors.email}
-            </p>
-          )}
+          <p className="text-[11px] text-slate-400">
+            Email address is managed by your organization administrator.
+          </p>
         </div>
 
         {/* Phone Number */}
@@ -162,7 +161,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.phoneNumber}
               onChange={(e) => onChange("phoneNumber", e.target.value)}
               placeholder="+91 00000 00000"
-              className="w-full pl-10 pr-4 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
+              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
             />
           </div>
         </div>
@@ -179,7 +178,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
             <select
               value={formData.department || ""}
               onChange={handleDepartmentChange}
-              className="w-full pl-10 pr-8 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all cursor-pointer"
+              className="w-full pl-10 pr-8 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all cursor-pointer"
             >
               <option value="" disabled>
                 -- Select Department --
@@ -206,7 +205,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.jobTitle || ""}
               onChange={(e) => onChange("jobTitle", e.target.value)}
               disabled={!formData.department}
-              className="w-full pl-10 pr-8 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+              className="w-full pl-10 pr-8 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
             >
               <option value="" disabled>
                 {formData.department
@@ -231,7 +230,9 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
             <label className="block text-xs font-bold text-slate-700">
               Job Description
             </label>
-            <span className="text-[10px] text-slate-400 font-medium">Optional</span>
+            <span className="text-[10px] text-slate-400 font-medium">
+              Optional
+            </span>
           </div>
           <div className="relative">
             <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
@@ -242,7 +243,31 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.jobDescription || ""}
               onChange={(e) => onChange("jobDescription", e.target.value)}
               placeholder="e.g. Building frontend UI, API integrations..."
-              className="w-full pl-10 pr-4 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
+              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
+            />
+          </div>
+        </div>
+
+        {/* Business Role / Responsibility */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label className="block text-xs font-bold text-slate-700">
+              Team &amp; Responsibility
+            </label>
+            <span className="text-[10px] text-slate-400 font-medium">
+              Optional
+            </span>
+          </div>
+          <div className="relative">
+            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+              <Briefcase size={16} />
+            </div>
+            <input
+              type="text"
+              value={formData.responsibility || ""}
+              onChange={(e) => onChange("responsibility", e.target.value)}
+              placeholder="e.g. Frontend Squad Lead, QA Coordinator"
+              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
             />
           </div>
         </div>
@@ -261,7 +286,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.location}
               onChange={(e) => onChange("location", e.target.value)}
               placeholder="e.g. San Francisco, CA"
-              className="w-full pl-10 pr-4 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
+              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
             />
           </div>
         </div>
@@ -278,7 +303,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
             <select
               value={formData.timeZone}
               onChange={(e) => onChange("timeZone", e.target.value)}
-              className="w-full pl-10 pr-8 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer"
+              className="w-full pl-10 pr-8 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer"
             >
               {timezones.map((tz) => (
                 <option key={tz} value={tz}>
@@ -304,7 +329,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.bio}
               onChange={(e) => onChange("bio", e.target.value)}
               placeholder="Tell your team about your experience, focus areas, and role..."
-              className="w-full px-4 py-3 bg-[#F8FAFC] text-xs font-medium text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all resize-none leading-relaxed placeholder:text-slate-400"
+              className="w-full px-4 py-3 bg-surface-input text-xs font-medium text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all resize-none leading-relaxed placeholder:text-slate-400"
             />
           </div>
           <div className="flex justify-between items-center text-[11px] text-slate-400">

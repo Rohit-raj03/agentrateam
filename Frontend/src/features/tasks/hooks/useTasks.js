@@ -51,7 +51,7 @@ export function useTasks(options = {}) {
         if (tasksRef.current.length === 0) {
           dispatch(setLoading(true));
         }
-        const res = await taskService.getTasks();
+        const res = await taskService.getTasks({ scope: "accessible" });
         const serverTasks = res?.tasks || res?.data;
         if (Array.isArray(serverTasks)) {
           dispatch(setTasks(serverTasks));

@@ -32,8 +32,17 @@ export const RegisterForm = () => {
     }
     setErrors({});
     try {
-      await register(values);
-      navigate(ROUTES.DASHBOARD);
+      const res = await register(values);
+      if (res?.accessToken || res?.token) {
+        navigate(ROUTES.DASHBOARD);
+      } else {
+        setErrors({
+          form:
+            res?.message ||
+            "Your registration request is pending administrator approval.",
+          isPending: true,
+        });
+      }
     } catch (err) {
       setErrors(parseAuthFormError(err, "Registration failed"));
     }

@@ -52,27 +52,32 @@ export const AdminUserFilters = ({
           </select>
         </div>
 
-        {/* Team Filter */}
+        {/* Department Filter */}
         <div className="sm:col-span-3">
           <select
+            aria-label="Filter users by department"
             value={teamFilter}
             onChange={(e) => onTeamChange(e.target.value)}
             className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:ring-2 focus:ring-primary"
           >
-            {teamsList.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
+            {teamsList.map((t) => {
+              const val = typeof t === 'object' ? t.value : t;
+              const label = typeof t === 'object' ? t.label : t;
+              return (
+                <option key={val} value={val}>
+                  {label}
+                </option>
+              );
+            })}
           </select>
         </div>
       </div>
 
       {/* Status Pills */}
       <div className="flex items-center justify-between pt-2 border-t border-slate-50 text-xs">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-semibold text-slate-400 mr-1">Status:</span>
-          {['ALL', 'ACTIVE', 'PENDING', 'INACTIVE'].map((st) => (
+          {['ALL', 'ACTIVE', 'PENDING', 'INACTIVE', 'REVOKED'].map((st) => (
             <button
               key={st}
               onClick={() => onStatusChange(st)}
@@ -88,6 +93,8 @@ export const AdminUserFilters = ({
                 ? 'Active'
                 : st === 'PENDING'
                 ? 'Pending'
+                : st === 'REVOKED'
+                ? 'Revoked'
                 : 'Deactivated'}
             </button>
           ))}

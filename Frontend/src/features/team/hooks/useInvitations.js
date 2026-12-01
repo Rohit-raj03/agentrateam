@@ -48,10 +48,12 @@ export function useInvitations(options = {}) {
       try {
         const res = await invitationService.inviteEmployee(formData);
         showToast.success(
-          res?.data?.message || `Invitation successfully sent to ${formData.email}`
+          res?.message ||
+            res?.data?.message ||
+            `Invitation successfully sent to ${formData.email}`
         );
         await fetchInvitations();
-        return res?.data;
+        return res?.data ?? res;
       } catch (err) {
         showToast.error(
           err,
@@ -78,9 +80,11 @@ export function useInvitations(options = {}) {
       setActionLoadingId(id);
       try {
         const res = await actionFn(id);
-        showToast.success(res?.data?.message || defaultSuccessMsg);
+        showToast.success(
+          res?.message || res?.data?.message || defaultSuccessMsg
+        );
         await fetchInvitations();
-        return res?.data;
+        return res?.data ?? res;
       } catch (err) {
         showToast.error(err, defaultErrorMsg);
         throw err;

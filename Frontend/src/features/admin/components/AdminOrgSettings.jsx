@@ -4,6 +4,7 @@ import {
   Shield,
   Download,
   Save,
+  CheckCircle2,
 } from 'lucide-react';
 import { showToast } from '../../../shared/utils/toast.js';
 

@@ -13,10 +13,16 @@ export const MemberCard = ({ member }) => {
         </div>
       </div>
       <div className="text-right">
-        <Badge variant={member.status === 'Online' ? 'success' : 'default'}>
-          {member.role}
+        <Badge
+          variant={
+            (member.status || '').toLowerCase() === 'online'
+              ? 'success'
+              : 'default'
+          }
+        >
+          {member.jobTitle || member.role}
         </Badge>
-        <p className="text-[11px] text-slate-400 mt-1">{member.status}</p>
+        <p className="text-[11px] text-slate-400 mt-1 capitalize">{member.status}</p>
       </div>
     </div>
   );

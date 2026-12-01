@@ -5,7 +5,8 @@ export const projectService = {
   getProjectById: (id) => apiClient.get(`/projects/${id}`),
   createProject: (data) => apiClient.post("/projects", data),
   updateProject: (id, data) => apiClient.patch(`/projects/${id}`, data),
-  deleteProject: (id) => apiClient.delete(`/projects/${id}`),
+  deleteProject: (id, reason) =>
+    apiClient.delete(`/projects/${id}`, reason ? { reason } : undefined),
 
   // Project Members
   getProjectMembers: (id) => apiClient.get(`/projects/${id}/members`),

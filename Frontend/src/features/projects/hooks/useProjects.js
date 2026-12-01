@@ -59,7 +59,7 @@ export function useProjects(options = {}) {
         if (projectsRef.current.length === 0) {
           dispatch(setLoading(true));
         }
-        const res = await projectService.getProjects();
+        const res = await projectService.getProjects({ scope: "mine" });
         const serverProjects = res?.projects || res?.data;
         if (Array.isArray(serverProjects)) {
           dispatch(setProjects(serverProjects));
@@ -208,10 +208,10 @@ export function useProjects(options = {}) {
     });
   };
 
-  const handleDeleteProject = async (id) => {
+  const handleDeleteProject = async (id, reason) => {
     const deletePromise = (async () => {
       if (!String(id).startsWith("p-")) {
-        await projectService.deleteProject(id);
+        await projectService.deleteProject(id, reason);
       }
       dispatch(deleteProjectAction(id));
       return true;
@@ -224,13 +224,22 @@ export function useProjects(options = {}) {
     });
   };
 
-  const handleTagMember = async (projectId, member, projectRole = "Contributor", role = "Member") => {
+  const handleTagMember = async (
+    projectId,
+    member,
+    projectRole = "Contributor",
+    role = "Member",
+    tags
+  ) => {
     const memberId = member.id || member._id;
+    const normalizedTags =
+      Array.isArray(tags) && tags.length > 0 ? tags : [projectRole];
     try {
       const res = await projectService.addProjectMember(projectId, {
         userId: memberId,
         role,
         projectRole,
+        tags: normalizedTags,
       });
       if (res?.members) {
         dispatch(
@@ -240,7 +249,15 @@ export function useProjects(options = {}) {
           })
         );
       } else {
-        dispatch(tagMemberAction({ projectId, member, projectRole, role }));
+        dispatch(
+          tagMemberAction({
+            projectId,
+            member,
+            projectRole,
+            role,
+            tags: normalizedTags,
+          })
+        );
       }
     } catch (err) {
       showToast.error(err, "Failed to add member to project");

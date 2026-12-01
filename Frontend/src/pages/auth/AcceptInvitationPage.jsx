@@ -106,8 +106,9 @@ export const AcceptInvitationPage = () => {
         name: name.trim() || invitationData?.name,
       });
 
-      if (res?.data?.accessToken) {
-        dispatch(loginSuccess(res.data));
+      const authPayload = res?.accessToken || res?.token ? res : res?.data;
+      if (authPayload?.accessToken || authPayload?.token) {
+        dispatch(loginSuccess(authPayload));
         showToast.success("Account activated successfully! Welcome to your team.");
         navigate(ROUTES.DASHBOARD, { replace: true });
       } else {
@@ -145,8 +146,9 @@ export const AcceptInvitationPage = () => {
           credential,
         });
 
-        if (res?.data?.accessToken) {
-          dispatch(loginSuccess(res.data));
+        const authPayload = res?.accessToken || res?.token ? res : res?.data;
+        if (authPayload?.accessToken || authPayload?.token) {
+          dispatch(loginSuccess(authPayload));
           showToast.success(
             "Invitation accepted via Google! Welcome to your team."
           );

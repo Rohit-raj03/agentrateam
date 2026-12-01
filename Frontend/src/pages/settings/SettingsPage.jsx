@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { PageHeader } from "../../shared/components/layout/PageHeader.jsx";
 import { Card } from "../../shared/components/ui/Card.jsx";
 import { Button } from "../../shared/components/ui/Button.jsx";
+import { Avatar } from "../../shared/components/ui/Avatar.jsx";
 
 import { ROUTES } from "../../shared/constants/routes.js";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
@@ -56,8 +57,8 @@ export const SettingsPage = () => {
 
   const displayName = user?.name || "Team Member";
   const displayUsername =
-    user?.username || (user?.email ? user.email.split("@")[0] : "user");
-  const displayJob = user?.jobTitle || "Contributor";
+    user?.username || (user?.email ? user.email.split("@")[0] : "member");
+  const displayJob = user?.jobTitle || "Team Member";
   const displayEmail = user?.email || "";
   const displayAvatar = user?.avatar;
 
@@ -81,10 +82,12 @@ export const SettingsPage = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <div className="relative">
-              <img
+              <Avatar
                 src={displayAvatar}
-                alt={displayName}
-                className="w-16 h-16 rounded-2xl object-cover ring-4 ring-indigo-50 shadow-sm"
+                name={displayName}
+                email={displayEmail}
+                size="lg"
+                className="w-16 h-16 rounded-2xl ring-4 ring-indigo-50 shadow-sm"
               />
               <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full ring-2 ring-white" />
             </div>

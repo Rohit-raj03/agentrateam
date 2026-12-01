@@ -6,6 +6,8 @@ import { TimelineSummaryCards } from "../../features/timeline/components/Timelin
 import { TimelineCalendarGrid } from "../../features/timeline/components/TimelineCalendarGrid.jsx";
 import { useProjects } from "../../features/projects/hooks/useProjects.js";
 import { useTasks } from "../../features/tasks/hooks/useTasks.js";
+import { useAuth } from "../../features/auth/hooks/useAuth.js";
+import { getPersonalizedDashboardTasks } from "../../features/tasks/utils/taskHelpers.js";
 import { Modal } from "../../shared/components/ui/Modal.jsx";
 import { TaskDetails } from "../../features/tasks/components/TaskDetails.jsx";
 import { CreateTaskModal } from "../../features/tasks/components/CreateTaskModal.jsx";
@@ -42,7 +44,9 @@ export const TimelinePage = () => {
   const [viewMode, setViewMode] = useState("Day"); // 'Day' | 'Week' | 'Month' | 'Quarter'
   const [anchorDate, setAnchorDate] = useState(() => new Date());
 
-  // Filter State
+  // Filter State (onlyMine defaults to true for personalized schedule focus)
+  const { user } = useAuth();
+  const [onlyMine, setOnlyMine] = useState(true);
   const [filters, setFilters] = useState({
     project: "ALL",
     status: "ALL",
@@ -95,9 +99,14 @@ export const TimelinePage = () => {
     });
   };
 
+  const scopedTasks = useMemo(() => {
+    if (!onlyMine) return allTasks;
+    return getPersonalizedDashboardTasks(allTasks, user);
+  }, [allTasks, onlyMine, user]);
+
   // Apply filters to tasks
   const filteredTasks = useMemo(() => {
-    return allTasks.filter((task) => {
+    return scopedTasks.filter((task) => {
       // 1. Project filter
       if (filters.project !== "ALL") {
         const pId =
@@ -145,7 +154,7 @@ export const TimelinePage = () => {
 
       return true;
     });
-  }, [allTasks, filters]);
+  }, [scopedTasks, filters]);
 
   // Handle task creation
   const handleCreateTask = async (taskData) => {
@@ -190,8 +199,37 @@ export const TimelinePage = () => {
         onAddTask={() => setIsCreateOpen(true)}
       />
 
+      {/* Schedule Visibility Scope Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-2.5 rounded-2xl border border-slate-100 shadow-2xs">
+        <span className="text-xs font-semibold text-slate-500">
+          {onlyMine
+            ? "Showing deadlines & schedules for tasks assigned to or created by you."
+            : "Showing deadlines across your accessible projects."}
+        </span>
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setOnlyMine(true)}
+            className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+              onlyMine ? "bg-white text-slate-900 shadow-2xs font-bold" : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            My Schedule
+          </button>
+          <button
+            type="button"
+            onClick={() => setOnlyMine(false)}
+            className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+              !onlyMine ? "bg-white text-slate-900 shadow-2xs font-bold" : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            My Projects
+          </button>
+        </div>
+      </div>
+
       {/* 2. Sprint KPI Overview Cards with Real Metrics */}
-      <TimelineSummaryCards tasks={allTasks} projects={projects} />
+      <TimelineSummaryCards tasks={scopedTasks} projects={projects} />
 
       {/* 3. Gantt Milestone & Track Schedule Grid */}
       <TimelineCalendarGrid

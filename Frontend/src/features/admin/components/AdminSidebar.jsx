@@ -60,12 +60,48 @@ const ADMIN_NAV_GROUPS = [
   },
 ];
 
+const MANAGER_NAV_GROUPS = [
+  {
+    title: "Dashboard",
+    items: [{ id: "overview", label: "Dashboard", icon: LayoutDashboard }],
+  },
+  {
+    title: "Team & Access",
+    items: [
+      { id: "users", label: "User Management", icon: Users },
+      { id: "invitations", label: "Invitations", icon: Mail },
+    ],
+  },
+  {
+    title: "Execution & Monitoring",
+    items: [
+      { id: "projects", label: "Projects", icon: FolderKanban },
+      { id: "tasks", label: "Tasks", icon: ListTodo },
+      { id: "task-logs", label: "Task Logs", icon: History },
+      {
+        id: "overdue-tasks",
+        label: "Overdue Tasks",
+        icon: AlertCircle,
+        badgeColor: "bg-rose-50 text-rose-600",
+      },
+    ],
+  },
+];
+
 /**
  * Feature Component: AdminSidebar
  * Layer: features/admin/components/
- * Responsibility: Complete administrative multi-tier sidebar navigation with badges and quick routing.
+ * Responsibility: Role-aware administrative multi-tier sidebar navigation with badges and quick routing.
  */
-export const AdminSidebar = ({ activeTab, onSelectTab, overdueCount = 0 }) => {
+export const AdminSidebar = ({
+  activeTab,
+  onSelectTab,
+  overdueCount = 0,
+  userRole = "admin",
+}) => {
+  const isManager = String(userRole || "").toLowerCase() === "manager";
+  const navGroups = isManager ? MANAGER_NAV_GROUPS : ADMIN_NAV_GROUPS;
+
   return (
     <aside className="w-64 bg-white border-r border-slate-100 flex flex-col justify-between shrink-0 h-full p-4 select-none">
       <div className="space-y-6">
@@ -77,7 +113,7 @@ export const AdminSidebar = ({ activeTab, onSelectTab, overdueCount = 0 }) => {
             </div>
             <div>
               <h2 className="text-xs font-bold text-slate-900 tracking-tight">
-                Admin Console
+                {isManager ? "Manager Console" : "Admin Console"}
               </h2>
               <p className="text-[10px] text-slate-400 font-medium">
                 AgentraZira Enterprise
@@ -88,7 +124,7 @@ export const AdminSidebar = ({ activeTab, onSelectTab, overdueCount = 0 }) => {
 
         {/* Navigation Categories */}
         <nav className="space-y-5 overflow-y-auto max-h-screen pr-1">
-          {ADMIN_NAV_GROUPS.map((group) => (
+          {navGroups.map((group) => (
             <div key={group.title} className="space-y-1">
               <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-1">
                 {group.title}

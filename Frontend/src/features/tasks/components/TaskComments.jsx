@@ -196,9 +196,9 @@ export const TaskComments = ({ taskId, projectMembers = [] }) => {
                         <span className="text-xs font-bold text-slate-800">
                           {authorName}
                         </span>
-                        {author.role && (
+                        {(author.jobTitle || author.role) && (
                           <span className="text-[10px] font-semibold text-slate-400">
-                            • {author.role}
+                            • {author.jobTitle || author.role}
                           </span>
                         )}
                       </div>

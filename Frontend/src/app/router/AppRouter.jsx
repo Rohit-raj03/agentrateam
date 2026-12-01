@@ -80,12 +80,18 @@ const router = createBrowserRouter([
     errorElement: <RouteErrorBoundary />,
     children: [
       {
-        element: <ProtectedRoute allowedRoles={["admin"]} />,
+        element: <ProtectedRoute allowedRoles={["admin", "manager"]} />,
         children: [
           {
             path: ROUTES.ADMIN,
             element: withSuspense(AdminDashboardPage, "Loading admin dashboard..."),
           },
+        ],
+      },
+
+      {
+        element: <ProtectedRoute allowedRoles={["admin"]} />,
+        children: [
           {
             path: ROUTES.ADMIN_EMPLOYEES,
             element: withSuspense(EmployeeManagementPage, "Loading employee management..."),

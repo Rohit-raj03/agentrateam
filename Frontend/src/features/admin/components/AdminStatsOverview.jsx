@@ -2,90 +2,108 @@ import React from 'react';
 import {
   Users,
   UserCheck,
+  UserX,
   FolderKanban,
   CheckCircle2,
   ListTodo,
+  Clock,
   AlertTriangle,
-  TrendingUp,
+  Mail,
 } from 'lucide-react';
 
 /**
  * Feature Component: AdminStatsOverview
  * Layer: features/admin/components/
- * Responsibility: Displays top-tier administrative statistics cards with metrics for users, projects, tasks, and overdue items.
+ * Responsibility: Displays real server-computed administrative statistics cards for employees,
+ * projects, tasks, overdue items, and invitations.
  */
-export const AdminStatsOverview = ({ metrics = {} }) => {
+export const AdminStatsOverview = ({ metrics = {}, invitationStats = null }) => {
   const safeMetrics = {
     totalUsers: metrics?.totalUsers ?? 0,
     activeUsers: metrics?.activeUsers ?? 0,
+    inactiveUsers:
+      metrics?.inactiveUsers ??
+      Math.max(0, (metrics?.totalUsers ?? 0) - (metrics?.activeUsers ?? 0)),
     totalProjects: metrics?.totalProjects ?? 0,
     activeProjects: metrics?.activeProjects ?? 0,
     totalTasks: metrics?.totalTasks ?? 0,
     completedTasks: metrics?.completedTasks ?? 0,
+    pendingTasks:
+      metrics?.pendingTasks ??
+      Math.max(0, (metrics?.totalTasks ?? 0) - (metrics?.completedTasks ?? 0)),
     overdueTasks: metrics?.overdueTasks ?? 0,
   };
 
+  const inv = invitationStats || metrics?.invitationStats || {};
+  const completionPct =
+    safeMetrics.totalTasks > 0
+      ? Math.round((safeMetrics.completedTasks / safeMetrics.totalTasks) * 100)
+      : 0;
+
   const cards = [
     {
-      label: 'Total Users',
+      label: 'Total Employees',
       value: safeMetrics.totalUsers,
-      subtext: `${safeMetrics.activeUsers} active now`,
+      subtext: `${safeMetrics.activeUsers} active · ${safeMetrics.inactiveUsers} inactive`,
       icon: Users,
       color: 'bg-blue-50 text-blue-600',
-      trend: '+12% this month',
     },
     {
-      label: 'Active Users',
-      value: safeMetrics.activeUsers,
-      subtext: `${Math.round((safeMetrics.activeUsers / (safeMetrics.totalUsers || 1)) * 100)}% retention rate`,
-      icon: UserCheck,
+      label: 'Active / Inactive',
+      value: `${safeMetrics.activeUsers}/${safeMetrics.inactiveUsers}`,
+      subtext: `${Math.round((safeMetrics.activeUsers / (safeMetrics.totalUsers || 1)) * 100)}% active ratio`,
+      icon: safeMetrics.inactiveUsers > 0 ? UserX : UserCheck,
       color: 'bg-emerald-50 text-emerald-600',
-      trend: 'High Engagement',
     },
     {
       label: 'Total Projects',
       value: safeMetrics.totalProjects,
-      subtext: `${safeMetrics.activeProjects} actively managed`,
+      subtext: `${safeMetrics.activeProjects} active initiatives`,
       icon: FolderKanban,
       color: 'bg-indigo-50 text-indigo-600',
-      trend: '4 workspaces',
-    },
-    {
-      label: 'Active Projects',
-      value: safeMetrics.activeProjects,
-      subtext: 'Ongoing deliverables',
-      icon: TrendingUp,
-      color: 'bg-purple-50 text-purple-600',
-      trend: '100% on schedule',
     },
     {
       label: 'Total Tasks',
       value: safeMetrics.totalTasks,
-      subtext: `${safeMetrics.completedTasks} completed`,
+      subtext: `${safeMetrics.pendingTasks} pending`,
       icon: ListTodo,
       color: 'bg-cyan-50 text-cyan-600',
-      trend: '+8 new this week',
     },
     {
       label: 'Completed Tasks',
       value: safeMetrics.completedTasks,
-      subtext: `${Math.round((safeMetrics.completedTasks / (safeMetrics.totalTasks || 1)) * 100)}% completion rate`,
+      subtext: `${completionPct}% completion rate`,
       icon: CheckCircle2,
       color: 'bg-teal-50 text-teal-600',
-      trend: 'Optimal Velocity',
+    },
+    {
+      label: 'Pending Tasks',
+      value: safeMetrics.pendingTasks,
+      subtext: 'In progress or to do',
+      icon: Clock,
+      color: 'bg-amber-50 text-amber-600',
     },
     {
       label: 'Overdue Tasks',
       value: safeMetrics.overdueTasks,
-      subtext: safeMetrics.overdueTasks === 0 ? 'All tasks on time' : 'Requires attention',
+      subtext: safeMetrics.overdueTasks === 0 ? 'All on schedule' : 'Needs attention',
       icon: AlertTriangle,
-      color: safeMetrics.overdueTasks > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-500',
-      trend: safeMetrics.overdueTasks > 0 ? 'Needs review' : 'Zero blockers',
+      color:
+        safeMetrics.overdueTasks > 0
+          ? 'bg-rose-50 text-rose-600'
+          : 'bg-slate-50 text-slate-500',
+    },
+    {
+      label: 'Invitations',
+      value: inv.total ?? 0,
+      subtext: `${inv.pending ?? 0} pending · ${inv.accepted ?? 0} accepted`,
+      icon: Mail,
+      color: 'bg-purple-50 text-purple-600',
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
       {cards.map((card) => {
         const Icon = card.icon;
         return (
@@ -93,11 +111,13 @@ export const AdminStatsOverview = ({ metrics = {} }) => {
             key={card.label}
             className="p-4 bg-white rounded-2xl border border-slate-100/90 shadow-xs hover:border-indigo-100 transition-all space-y-2 flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 {card.label}
               </span>
-              <div className={`w-7 h-7 rounded-xl flex items-center justify-center ${card.color}`}>
+              <div
+                className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${card.color}`}
+              >
                 <Icon size={14} />
               </div>
             </div>
@@ -110,16 +130,9 @@ export const AdminStatsOverview = ({ metrics = {} }) => {
                 {card.subtext}
               </p>
             </div>
-
-            <div className="pt-2 border-t border-slate-50">
-              <span className="text-[10px] font-bold text-primary bg-indigo-50/70 px-2 py-0.5 rounded-md truncate block text-center">
-                {card.trend}
-              </span>
-            </div>
           </div>
         );
       })}
     </div>
   );
 };
-

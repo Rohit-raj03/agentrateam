@@ -11,6 +11,35 @@ export const adminService = {
     return res;
   },
 
+  getOverview: async () => {
+    const res = await apiClient.get('/admin/overview');
+    return res;
+  },
+
+  getAdminProjects: async (params = {}) => {
+    const res = await apiClient.get('/admin/projects', params);
+    return res;
+  },
+
+  getAdminTasks: async (params = {}) => {
+    const res = await apiClient.get('/admin/tasks', params);
+    return res;
+  },
+
+  getPermissions: async () => {
+    const res = await apiClient.get('/admin/permissions');
+    return res;
+  },
+
+  updatePermission: async (role, permissionKey, value) => {
+    const res = await apiClient.patch('/admin/permissions', {
+      role,
+      permissionKey,
+      value,
+    });
+    return res;
+  },
+
   getUsers: async (params = {}) => {
     const res = await apiClient.get('/admin/users', params);
     return res;
@@ -38,6 +67,31 @@ export const adminService = {
 
   deleteUser: async (id) => {
     const res = await apiClient.delete(`/admin/users/${id}`);
+    return res;
+  },
+
+  getManagerDashboard: async () => {
+    const res = await apiClient.get('/admin/manager-dashboard');
+    return res;
+  },
+
+  getUserWork: async (id) => {
+    const res = await apiClient.get(`/admin/users/${id}/work`);
+    return res;
+  },
+
+  getTaskLogs: async (params = {}) => {
+    const res = await apiClient.get('/admin/task-logs', params);
+    return res;
+  },
+
+  getOverdueTasks: async (params = {}) => {
+    const res = await apiClient.get('/admin/overdue-tasks', params);
+    return res;
+  },
+
+  getAuditLogs: async (params = {}) => {
+    const res = await apiClient.get('/admin/audit-logs', params);
     return res;
   },
 };

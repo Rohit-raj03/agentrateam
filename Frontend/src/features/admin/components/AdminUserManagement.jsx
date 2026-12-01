@@ -5,18 +5,15 @@ import { AdminUserTable } from './AdminUserTable.jsx';
 import { AdminUserFormModal } from './AdminUserFormModal.jsx';
 import { AdminUserDetailsModal } from './AdminUserDetailsModal.jsx';
 import { AdminConfirmationModal } from './AdminConfirmationModal.jsx';
-import { getJobTitles } from '../constants/departments.js';
+import { DEPARTMENT_OPTIONS, getJobTitles } from '../constants/departments.js';
 
-const TEAMS_LIST = [
-  'All Teams',
-  'Frontend Engineering',
-  'Core Platform',
-  'Product Design',
-  'Product Management',
-  'Infrastructure',
+const DEPARTMENTS_FILTER_LIST = [
+  { value: 'All Departments', label: 'All Departments' },
+  ...DEPARTMENT_OPTIONS,
 ];
 
-const ROLES_LIST = ['All Roles', 'Admin', 'Project Manager', 'Team Member'];
+const ROLES_LIST = ['All Roles', 'Admin', 'Manager', 'Member'];
+const MANAGER_ROLES_LIST = ['All Roles', 'Manager', 'Member'];
 
 const DEFAULT_FORM_DATA = {
   name: '',
@@ -25,6 +22,9 @@ const DEFAULT_FORM_DATA = {
   role: 'Member',
   department: 'engineering',
   jobTitle: 'Frontend Developer',
+  responsibility: '',
+  phone: '',
+  location: 'Remote',
 };
 
 /**
@@ -43,10 +43,11 @@ export const AdminUserManagement = ({
   onUpdateUser,
   onToggleStatus,
   onRemoveUser,
+  isManager = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('All Roles');
-  const [teamFilter, setTeamFilter] = useState('All Teams');
+  const [teamFilter, setTeamFilter] = useState('All Departments');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
   // Pagination state
@@ -85,12 +86,17 @@ export const AdminUserManagement = ({
         u.jobTitle?.toLowerCase().includes(q);
 
       const matchesRole = roleFilter === 'All Roles' || u.role === roleFilter;
-      const matchesTeam = teamFilter === 'All Teams' || u.team === teamFilter;
+      const matchesTeam =
+        teamFilter === 'All Departments' ||
+        (u.department || '').toLowerCase() === teamFilter.toLowerCase();
       const matchesStatus =
         statusFilter === 'ALL' ||
         (statusFilter === 'ACTIVE' && u.status === 'active') ||
         (statusFilter === 'PENDING' && u.status === 'pending') ||
-        (statusFilter === 'INACTIVE' && (u.status === 'inactive' || !u.isActive));
+        (statusFilter === 'REVOKED' && u.status === 'revoked') ||
+        (statusFilter === 'INACTIVE' &&
+          u.status !== 'revoked' &&
+          (u.status === 'inactive' || !u.isActive));
 
       return matchesSearch && matchesRole && matchesTeam && matchesStatus;
     });
@@ -117,9 +123,12 @@ export const AdminUserManagement = ({
       name: user.name || '',
       username: user.username || '',
       email: user.email || '',
-      role: user.role || 'Member',
+      role: user.role === 'Admin' ? 'Admin' : user.role === 'Manager' || user.role === 'Project Manager' ? 'Manager' : 'Member',
       department: dept,
       jobTitle,
+      responsibility: user.responsibility || '',
+      phone: user.phone || '',
+      location: user.location || 'Remote',
     });
     setFormError('');
   };
@@ -198,13 +207,15 @@ export const AdminUserManagement = ({
           </p>
         </div>
 
-        <button
-          onClick={openAddModal}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all self-start sm:self-auto cursor-pointer"
-        >
-          <UserPlus size={15} />
-          <span>Add Member</span>
-        </button>
+        {!isManager && (
+          <button
+            onClick={openAddModal}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all self-start sm:self-auto cursor-pointer"
+          >
+            <UserPlus size={15} />
+            <span>Add Member</span>
+          </button>
+        )}
       </div>
 
       {/* 2. Filter & Search Toolbar */}
@@ -219,13 +230,13 @@ export const AdminUserManagement = ({
           setRoleFilter(val);
           setCurrentPage(1);
         }}
-        rolesList={ROLES_LIST}
+        rolesList={isManager ? MANAGER_ROLES_LIST : ROLES_LIST}
         teamFilter={teamFilter}
         onTeamChange={(val) => {
           setTeamFilter(val);
           setCurrentPage(1);
         }}
-        teamsList={TEAMS_LIST}
+        teamsList={DEPARTMENTS_FILTER_LIST}
         statusFilter={statusFilter}
         onStatusChange={(val) => {
           setStatusFilter(val);
@@ -245,6 +256,7 @@ export const AdminUserManagement = ({
         onEditUser={openEditModal}
         onToggleStatus={promptDeactivate}
         onDeleteUser={promptDelete}
+        isManager={isManager}
       />
 
       {/* 4. Add / Edit User Modal */}
@@ -259,10 +271,10 @@ export const AdminUserManagement = ({
         onFieldChange={handleFieldChange}
         onSubmit={handleSaveForm}
         formError={formError}
-        teamsList={TEAMS_LIST}
         title={editingUser ? "Edit User Information" : "Add Member"}
         submitLabel={editingUser ? "Save Changes" : "Invite Member"}
         loading={isSubmitting}
+        allowRoleSelection={!isManager}
       />
 
       {/* 5. View User Profile Modal */}

@@ -55,14 +55,12 @@ export function useTeam(options = {}) {
             name: u.name,
             username: u.username || (u.email ? u.email.split("@")[0] : ""),
             email: u.email,
-            role: u.jobTitle || u.role || "Team Member",
+            role: u.role || "member",
+            jobTitle: u.jobTitle || "Team Member",
+            responsibility: u.responsibility || "",
             avatar: u.avatar || null,
             status: u.isActive !== false ? "online" : "offline",
-            department: u.jobTitle?.includes("Design")
-              ? "Design"
-              : u.jobTitle?.includes("DevOps")
-              ? "DevOps"
-              : "Engineering",
+            department: u.department || "engineering",
           }));
 
           sharedMembersList = mappedUsers;
@@ -108,7 +106,7 @@ export function useTeam(options = {}) {
             invited.username ||
             (invited.email ? invited.email.split("@")[0] : ""),
           email: invited.email,
-          role: invited.jobTitle || invited.role || "Team Member",
+          role: invited.role || "Member",
           avatar: invited.avatar || null,
           status: "online",
           department: "Engineering",
