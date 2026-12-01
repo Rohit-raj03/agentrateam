@@ -7,6 +7,10 @@ import {
   safeCleanupFile,
   MEDIA_FOLDERS,
 } from "../services/imagekit.service.js";
+import {
+  getPersonalDashboardSummary,
+  searchScopedWorkspace,
+} from "../services/personalWorkspace.service.js";
 
 /**
  * @desc    Get current user profile
@@ -188,7 +192,7 @@ export const getAllUsers = async (req, res) => {
     const [total, users] = await Promise.all([
       UserModel.countDocuments(query),
       UserModel.find(query)
-        .select("name username email avatar jobTitle department")
+        .select("name username email avatar jobTitle department responsibility")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limitNum),
@@ -232,7 +236,7 @@ export const getUserById = async (req, res) => {
     }
 
     const user = await UserModel.findById(id).select(
-      "name username email avatar jobTitle department"
+      "name username email avatar jobTitle department responsibility"
     );
 
     if (!user) {
@@ -308,6 +312,56 @@ export const changePassword = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Server error changing password",
+    });
+  }
+};
+
+/**
+ * @desc    Get personalized workspace dashboard summary for authenticated user
+ * @route   GET /api/users/dashboard-summary
+ * @access  Private
+ */
+export const getPersonalDashboardSummaryController = async (req, res) => {
+  try {
+    const dashboard = await getPersonalDashboardSummary(req.user);
+    return res.status(200).json({
+      success: true,
+      ...dashboard,
+    });
+  } catch (error) {
+    console.error("getPersonalDashboardSummaryController error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching personal dashboard summary",
+    });
+  }
+};
+
+/**
+ * @desc    Global scoped search across projects, tasks, and colleagues
+ * @route   GET /api/users/search?q=...
+ * @access  Private
+ */
+export const searchPersonalWorkspaceController = async (req, res) => {
+  try {
+    const { q = "", scope = "personal" } = req.query || {};
+    const safeScope =
+      req.user.role === "admin" && scope === "admin"
+        ? "admin"
+        : scope === "accessible"
+        ? "accessible"
+        : "personal";
+
+    const results = await searchScopedWorkspace(req.user, q, safeScope);
+    return res.status(200).json({
+      success: true,
+      ...results,
+    });
+  } catch (error) {
+    console.error("searchPersonalWorkspaceController error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error searching workspace",
     });
   }
 };

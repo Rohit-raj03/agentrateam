@@ -20,6 +20,8 @@ export const formatAuthResponse = (
     email: user.email,
     role: user.role,
     jobTitle: user.jobTitle,
+    jobDescription: user.jobDescription,
+    responsibility: user.responsibility,
     department: user.department,
     avatar: user.avatar,
     phone: user.phone,

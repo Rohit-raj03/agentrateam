@@ -270,6 +270,7 @@ export const getInvitations = async ({
   limit,
   status,
   search,
+  excludeAdminRoles = false,
 } = {}) => {
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 100));
@@ -283,7 +284,11 @@ export const getInvitations = async ({
 
   const filter = {};
 
-  if (status && ["pending", "accepted", "revoked", "expired"].includes(status)) {
+  if (excludeAdminRoles) {
+    filter.role = { $ne: "admin" };
+  }
+
+  if (status && ["pending", "accepted", "cancelled", "revoked", "expired"].includes(status)) {
     filter.status = status;
   }
 

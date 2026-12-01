@@ -1,27 +1,54 @@
 import express from "express";
 import {
   getAdminStats,
+  getAdminOverview,
+  getAdminProjects,
+  getAdminTasks,
+  getManagerDashboardStats,
   getAllAdminUsers,
+  getUserWorkOverview,
   createAdminUser,
   updateUserRole,
   updateUserDetails,
   toggleUserStatus,
   deleteUser,
+  getTaskLogs,
+  getOverdueTasks,
+  getAuditLogs,
+  getPermissionsMatrix,
+  updatePermissionsMatrix,
 } from "../controllers/admin.controller.js";
-import { protect, requireAdmin } from "../middlewares/auth.middleware.js";
+import {
+  protect,
+  requireAdmin,
+  requireManagerOrAdmin,
+} from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
-// All routes require authenticated Admin session
-router.use(protect, requireAdmin);
+// All routes require an authenticated session
+router.use(protect);
 
-router.get("/stats", getAdminStats);
-router.get("/users", getAllAdminUsers);
-router.post("/users", createAdminUser);
-router.patch("/users/:id", updateUserDetails);
-router.patch("/users/:id/role", updateUserRole);
-router.patch("/users/:id/status", toggleUserStatus);
-router.delete("/users/:id", deleteUser);
+// Shared Admin & Manager Monitoring / Employee Management routes (role boundaries enforced in controller)
+router.get("/stats", requireManagerOrAdmin, getAdminStats);
+router.get("/overview", requireManagerOrAdmin, getAdminOverview);
+router.get("/projects", requireManagerOrAdmin, getAdminProjects);
+router.get("/tasks", requireManagerOrAdmin, getAdminTasks);
+router.get("/manager-dashboard", requireManagerOrAdmin, getManagerDashboardStats);
+router.get("/users", requireManagerOrAdmin, getAllAdminUsers);
+router.get("/users/:id/work", requireManagerOrAdmin, getUserWorkOverview);
+router.patch("/users/:id", requireManagerOrAdmin, updateUserDetails);
+router.patch("/users/:id/status", requireManagerOrAdmin, toggleUserStatus);
+router.get("/task-logs", requireManagerOrAdmin, getTaskLogs);
+router.get("/overdue-tasks", requireManagerOrAdmin, getOverdueTasks);
+
+// Strict Admin-only management & system routes
+router.post("/users", requireAdmin, createAdminUser);
+router.patch("/users/:id/role", requireAdmin, updateUserRole);
+router.delete("/users/:id", requireAdmin, deleteUser);
+router.get("/audit-logs", requireAdmin, getAuditLogs);
+router.get("/permissions", requireAdmin, getPermissionsMatrix);
+router.patch("/permissions", requireAdmin, updatePermissionsMatrix);
 
 export default router;
 

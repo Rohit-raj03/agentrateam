@@ -29,7 +29,11 @@ import {
   canDeleteTask,
   isProjectViewer,
   canManageProject,
+  buildPersonalProjectQuery,
+  buildPersonalTaskQuery,
+  buildAccessibleTaskQuery,
 } from "../services/policy.service.js";
+import { recordTaskActivityLog } from "../services/adminMonitoring.service.js";
 
 /**
  * @desc    Get tasks (filterable by project, status, priority, search, assignee)
@@ -39,7 +43,7 @@ import {
 export const getTasks = async (req, res) => {
   try {
     const projectId = req.params?.projectId || req.query?.projectId;
-    const { status, priority, search, assignee, page, limit } = req.query || {};
+    const { status, priority, search, assignee, scope, page, limit } = req.query || {};
 
     const query = {};
     const andConditions = [];
@@ -92,34 +96,14 @@ export const getTasks = async (req, res) => {
       query.project = projectId;
     } else {
       // Find all projects accessible to the current user + include own individual tasks
-      if (req.user.role !== "admin") {
-        const accessibleProjects = await ProjectModel.find({
-          $or: [
-            { manager: req.user._id },
-            { owner: req.user._id },
-            { "members.user": req.user._id },
-            { members: req.user._id },
-          ],
-        }).select("_id");
+      if (req.user.role !== "admin" || scope === "accessible") {
+        const accessibleProjects = await ProjectModel.find(
+          buildPersonalProjectQuery(req.user)
+        ).select("_id");
 
         const accessibleIds = accessibleProjects.map((p) => p._id);
         // SEC-02 & SEC-07: Combine project access list and individual task ownership into access control clause
-        andConditions.push({
-          $or: [
-            { project: { $in: accessibleIds } },
-            {
-              $and: [
-                { $or: [{ project: null }, { project: { $exists: false } }] },
-                {
-                  $or: [
-                    { creator: req.user._id },
-                    { assignees: req.user._id },
-                  ],
-                },
-              ],
-            },
-          ],
-        });
+        andConditions.push(buildAccessibleTaskQuery(accessibleIds, req.user));
       }
     }
 
@@ -140,6 +124,11 @@ export const getTasks = async (req, res) => {
       if (mongoose.Types.ObjectId.isValid(assignee)) {
         query.assignees = assignee;
       }
+    }
+
+    // Optional personal scope filter: only tasks created by or assigned to current user (applies to all roles)
+    if (scope === "mine" || scope === "personal") {
+      andConditions.push(buildPersonalTaskQuery(req.user));
     }
 
     // Search filter (SEC-02: Never overwrite access control conditions; combine via $and)
@@ -395,7 +384,7 @@ export const createTask = async (req, res) => {
       description: description || "",
       project: project ? project._id : null,
       projectName: project ? project.name : (req.body.projectName || "Individual Task"),
-      isIndividual: isIndividual,
+      isIndividual: !project,
       status: status || "TODO",
       priority: priority || "MEDIUM",
       startDate: startDate || new Date(),
@@ -454,6 +443,16 @@ export const createTask = async (req, res) => {
       .populate("creator", "name email avatar username jobTitle")
       .populate("assignees", "name email avatar username jobTitle role")
       .populate("mentions", "name email avatar username");
+
+    await recordTaskActivityLog({
+      action: "TASK_CREATED",
+      task: populated || task,
+      project,
+      newStatus: task.status,
+      newPriority: task.priority,
+      details: `Created task "${task.title}" (${task.priority || "MEDIUM"} priority)`,
+      user: req.user,
+    });
 
     return res.status(201).json({
       success: true,
@@ -525,6 +524,7 @@ export const updateTask = async (req, res) => {
     }
 
     const previousStatus = task.status;
+    const previousPriority = task.priority;
     const previousAssignees = (task.assignees || []).map((a) =>
       (a?._id || a?.id || a)?.toString()
     );
@@ -795,6 +795,47 @@ export const updateTask = async (req, res) => {
       await cleanupUnreferencedTaskFiles(removedAttachmentFileIds, "task update");
     }
 
+    const changeParts = [];
+    let activityAction = "TASK_UPDATED";
+    if (req.body.status !== undefined && task.status !== previousStatus) {
+      activityAction = "TASK_STATUS_CHANGED";
+      changeParts.push(`Status: ${previousStatus} -> ${task.status}`);
+    }
+    if (req.body.priority !== undefined && task.priority !== previousPriority) {
+      if (activityAction === "TASK_UPDATED") activityAction = "TASK_PRIORITY_CHANGED";
+      changeParts.push(`Priority: ${previousPriority} -> ${task.priority}`);
+    }
+    if (req.body.assignees !== undefined) {
+      const updatedAssigneesStr = (task.assignees || [])
+        .map((a) => (a?._id || a?.id || a)?.toString())
+        .join(",");
+      if (updatedAssigneesStr !== previousAssignees.join(",")) {
+        if (activityAction === "TASK_UPDATED") activityAction = "TASK_ASSIGNED";
+        changeParts.push(`Assignees: ${task.assignedTo || "Unassigned"}`);
+      }
+    }
+    if (req.body.title !== undefined) {
+      changeParts.push("Title updated");
+    }
+    if (req.body.dueDate !== undefined) {
+      changeParts.push("Due date updated");
+    }
+    if (changeParts.length === 0) {
+      changeParts.push("Task details updated");
+    }
+
+    await recordTaskActivityLog({
+      action: activityAction,
+      task: populated || task,
+      project,
+      previousStatus,
+      newStatus: task.status,
+      previousPriority,
+      newPriority: task.priority,
+      details: changeParts.join(" • "),
+      user: req.user,
+    });
+
     // Trigger non-blocking notifications for new assignees & status updates
     const currentUserId = req.user._id.toString();
     const updatedAssigneeIds = (task.assignees || []).map((a) =>
@@ -931,6 +972,16 @@ export const deleteTask = async (req, res) => {
       timestamp: new Date(),
     });
 
+    await recordTaskActivityLog({
+      action: "TASK_DELETED",
+      task,
+      project,
+      previousStatus: task.status,
+      newStatus: "DELETED",
+      details: `Deleted task: ${trimmedReason}`,
+      user: req.user,
+    });
+
     const taskAttachments = [...(task.attachments || [])];
 
     await CommentModel.deleteMany({ task: taskId });
@@ -1034,6 +1085,16 @@ export const toggleSubtask = async (req, res) => {
       .populate("project", "name key color themeColor status category")
       .populate("creator", "name email avatar username jobTitle")
       .populate("assignees", "name email avatar username jobTitle role");
+
+    await recordTaskActivityLog({
+      action: "SUBTASK_TOGGLED",
+      task: populated || task,
+      project: task.project,
+      previousStatus: task.status,
+      newStatus: task.status,
+      details: `${sub.completed ? "Completed" : "Reopened"} subtask "${sub.title}"`,
+      user: req.user,
+    });
 
     return res.status(200).json({
       success: true,

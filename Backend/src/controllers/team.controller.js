@@ -52,8 +52,10 @@ export const getTeamMembers = async (req, res) => {
         username: obj.username,
         email: obj.email,
         avatar: obj.avatar,
+        role: obj.role || "member",
         jobTitle: obj.jobTitle,
         department: obj.department,
+        responsibility: obj.responsibility || "",
       };
     });
     return res.status(200).json({

@@ -10,6 +10,8 @@ const formatAuthResponse = (user, accessToken, refreshToken) =>
     "Account accepted and activated successfully"
   );
 
+const isAdminUser = (req) => !req?.user?.role || req.user.role === "admin";
+
 /**
  * @desc    Create and send employee invitation
  * @route   POST /api/invitations
@@ -17,6 +19,13 @@ const formatAuthResponse = (user, accessToken, refreshToken) =>
  */
 export const createInvitation = async (req, res) => {
   try {
+    if (!isAdminUser(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can create and send employee invitations.",
+      });
+    }
+
     const { name, email, role, jobTitle, department, jobProfile, phoneNumber, location } =
       req.body || {};
 
@@ -60,6 +69,7 @@ export const getInvitations = async (req, res) => {
       limit,
       status,
       search,
+      excludeAdminRoles: req.user?.role === "manager",
     });
 
     return res.status(200).json({
@@ -87,6 +97,13 @@ export const getInvitations = async (req, res) => {
  */
 export const resendInvitation = async (req, res) => {
   try {
+    if (!isAdminUser(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can resend invitations.",
+      });
+    }
+
     const { id } = req.params;
     const { invitation } = await invitationService.resendInvitation({
       id,
@@ -115,6 +132,13 @@ export const resendInvitation = async (req, res) => {
  */
 export const revokeInvitation = async (req, res) => {
   try {
+    if (!isAdminUser(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can revoke invitations.",
+      });
+    }
+
     const { id } = req.params;
     const invitation = await invitationService.revokeInvitation({ id });
 
@@ -139,6 +163,13 @@ export const revokeInvitation = async (req, res) => {
  */
 export const updateInvitationStatus = async (req, res) => {
   try {
+    if (!isAdminUser(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can modify invitation status.",
+      });
+    }
+
     const { id } = req.params;
     const { status } = req.body;
     const invitation = await invitationService.updateInvitationStatus({

@@ -51,7 +51,8 @@ commentSchema.set("toJSON", {
         email: ret.author.email,
         username: ret.author.username,
         avatar: ret.author.avatar,
-        role: ret.author.jobTitle || ret.author.role,
+        jobTitle: ret.author.jobTitle || "",
+        role: ret.author.role || "member",
       };
     }
     return ret;

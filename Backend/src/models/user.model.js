@@ -84,7 +84,9 @@ const userSchema = new mongoose.Schema(
       default: "",
       validate: {
         validator: function (v) {
-          return !v || (v.length >= 10 && v.length <= 15);
+          if (!v) return true;
+          const cleaned = String(v).replace(/[\s\-().]/g, "");
+          return cleaned.length >= 10 && cleaned.length <= 15;
         },
         message: "Phone number must be between 10 and 15 digits",
       },

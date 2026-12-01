@@ -15,6 +15,7 @@ import {
   canViewProject,
   canManageProject,
   isProjectViewer,
+  buildPersonalProjectQuery,
 } from "../services/policy.service.js";
 
 /**
@@ -200,18 +201,14 @@ export const createProject = async (req, res) => {
  */
 export const getProjects = async (req, res) => {
   try {
-    const { search, status, category, priority, sort, page, limit } = req.query || {};
+    const { search, status, category, priority, sort, scope, page, limit } = req.query || {};
 
-    const query = {};
+    let query = {};
 
-    // Access control: admins see all; regular users see projects where they are manager or member
-    if (req.user.role !== "admin") {
-      query.$or = [
-        { manager: req.user._id },
-        { owner: req.user._id },
-        { "members.user": req.user._id },
-        { members: req.user._id }, // backwards-compatibility with old array format
-      ];
+    // When scope=mine/personal, enforce personal membership even for Admin & Manager.
+    // Otherwise admins see all; managers & members only see projects they manage/own/belong to.
+    if (scope === "mine" || scope === "personal" || req.user.role !== "admin") {
+      query = buildPersonalProjectQuery(req.user);
     }
 
     // Status filter
@@ -389,6 +386,7 @@ export const updateProject = async (req, res) => {
       "status",
       "priority",
       "color",
+      "themeColor",
       "startDate",
       "dueDate",
       "endDate",
@@ -401,8 +399,16 @@ export const updateProject = async (req, res) => {
       }
     });
 
-    if (req.body.dueDate && !req.body.endDate) {
+    if (req.body.dueDate !== undefined && req.body.endDate === undefined) {
       project.endDate = req.body.dueDate;
+    } else if (req.body.endDate !== undefined && req.body.dueDate === undefined) {
+      project.dueDate = req.body.endDate;
+    }
+
+    if (req.body.color !== undefined && req.body.themeColor === undefined) {
+      project.themeColor = req.body.color;
+    } else if (req.body.themeColor !== undefined && req.body.color === undefined) {
+      project.color = req.body.themeColor;
     }
 
     if (Array.isArray(req.body.members)) {

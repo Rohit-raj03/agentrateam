@@ -1,8 +1,21 @@
 import mongoose from "mongoose";
 import UserModel from "../models/user.model.js";
 import Invitation from "../models/invitation.model.js";
+import AuditLogModel from "../models/auditLog.model.js";
 import { sendEmail } from "../services/email.service.js";
 import { createInvitation } from "../services/invitation.service.js";
+import {
+  buildAdminOrganizationDashboard,
+  buildManagerDashboardData,
+  getAdminSystemActivityLogs,
+  getRolePermissionsMatrix,
+  getScopedAdminProjects,
+  getScopedAdminTasks,
+  getScopedEmployeeWorkOverview,
+  getScopedOverdueTasks,
+  getScopedTaskLogs,
+  updateRolePermissionMatrix,
+} from "../services/adminMonitoring.service.js";
 import {
   accountApprovedTemplate,
   accountDeactivatedTemplate,
@@ -18,13 +31,32 @@ const VALID_ADMIN_ROLES = ["admin", "manager", "member"];
 const isSelfAccount = (targetId, currentUserId) =>
   Boolean(targetId && currentUserId && targetId === currentUserId.toString());
 
+const isManagerRequester = (req) => req?.user?.role === "manager";
+const isAdminRequester = (req) => !req?.user?.role || req.user.role === "admin";
+
 /**
- * @desc    Get Admin Dashboard Telemetry & User Stats
+ * @desc    Get Admin Dashboard Telemetry & User Stats (or Manager-scoped stats for Manager role)
  * @route   GET /api/admin/stats
- * @access  Private / Admin
+ * @access  Private / Admin or Manager
  */
 export const getAdminStats = async (req, res) => {
   try {
+    if (isManagerRequester(req)) {
+      const dashboard = await buildManagerDashboardData(req.user);
+      return res.status(200).json({
+        success: true,
+        stats: dashboard.summary,
+        dashboard,
+      });
+    }
+
+    if (!isAdminRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Admin or Manager role required.",
+      });
+    }
+
     // PERF-02: Run independent telemetry count queries concurrently in parallel
     const [
       totalUsers,
@@ -82,7 +114,19 @@ export const getAllAdminUsers = async (req, res) => {
     }
 
     if (role && role !== "all") {
-      query.role = role.toLowerCase();
+      const normalizedFilterRole = role.toLowerCase().trim();
+      if (isManagerRequester(req) && normalizedFilterRole === "admin") {
+        const { pageNum, limitNum } = parsePagination(req.query);
+        return res.status(200).json({
+          success: true,
+          count: 0,
+          users: [],
+          pagination: { page: pageNum, limit: limitNum, total: 0, totalPages: 1 },
+        });
+      }
+      query.role = normalizedFilterRole;
+    } else if (isManagerRequester(req)) {
+      query.role = { $ne: "admin" };
     }
 
     if (status && status !== "all") {
@@ -154,6 +198,13 @@ export const getAllAdminUsers = async (req, res) => {
  */
 export const updateUserRole = async (req, res) => {
   try {
+    if (!isAdminRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can modify system roles.",
+      });
+    }
+
     const { role } = req.body;
     const { id } = req.params;
 
@@ -244,6 +295,8 @@ export const updateUserDetails = async (req, res) => {
       jobTitle,
       phone,
       location,
+      permissions,
+      approvalStatus,
     } = req.body;
 
     const user = await UserModel.findById(id);
@@ -252,6 +305,30 @@ export const updateUserDetails = async (req, res) => {
         success: false,
         message: "User not found",
       });
+    }
+
+    if (isManagerRequester(req)) {
+      if (user.role !== "member") {
+        return res.status(403).json({
+          success: false,
+          message: "Managers can only edit employee accounts.",
+        });
+      }
+      if (role !== undefined && role !== null && role !== "") {
+        const normalizedRequestedRole = String(role).toLowerCase().trim();
+        if (normalizedRequestedRole !== user.role) {
+          return res.status(403).json({
+            success: false,
+            message: "Managers are not authorized to modify system roles or promote users.",
+          });
+        }
+      }
+      if (permissions !== undefined || approvalStatus !== undefined) {
+        return res.status(403).json({
+          success: false,
+          message: "Managers are not authorized to modify system permissions or approval states.",
+        });
+      }
     }
 
     const changes = [];
@@ -478,9 +555,9 @@ export const toggleUserStatus = async (req, res) => {
     const { isActive } = req.body;
 
     if (isSelfAccount(id, req.user?._id)) {
-      return res.status(400).json({
+      return res.status(isManagerRequester(req) ? 403 : 400).json({
         success: false,
-        message: "You cannot deactivate your own admin account.",
+        message: "You cannot deactivate your own account.",
       });
     }
 
@@ -489,6 +566,13 @@ export const toggleUserStatus = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "User not found",
+      });
+    }
+
+    if (isManagerRequester(req) && user.role !== "member") {
+      return res.status(403).json({
+        success: false,
+        message: "Managers can only activate or deactivate employee accounts.",
       });
     }
 
@@ -567,6 +651,13 @@ export const toggleUserStatus = async (req, res) => {
  */
 export const deleteUser = async (req, res) => {
   try {
+    if (!isAdminRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Managers are not authorized to delete employees.",
+      });
+    }
+
     const { id } = req.params;
 
     if (isSelfAccount(id, req.user?._id)) {
@@ -639,6 +730,13 @@ export const deleteUser = async (req, res) => {
  */
 export const createAdminUser = async (req, res) => {
   try {
+    if (!isAdminRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Managers are not authorized to create user accounts.",
+      });
+    }
+
     const {
       name,
       email,
@@ -723,4 +821,362 @@ export const createAdminUser = async (req, res) => {
     });
   }
 };
+
+/**
+ * @desc    Get Manager Dashboard overview payload (scoped by monitoring permissions)
+ * @route   GET /api/admin/manager-dashboard
+ * @access  Private / Admin or Manager
+ */
+export const getManagerDashboardStats = async (req, res) => {
+  try {
+    if (!isAdminRequester(req) && !isManagerRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Admin or Manager role required.",
+      });
+    }
+
+    const dashboard = await buildManagerDashboardData(req.user);
+    return res.status(200).json({
+      success: true,
+      dashboard,
+      stats: dashboard.summary,
+    });
+  } catch (error) {
+    console.error("getManagerDashboardStats error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching manager dashboard metrics",
+    });
+  }
+};
+
+/**
+ * @desc    Get an employee's permitted projects and tasks
+ * @route   GET /api/admin/users/:id/work
+ * @access  Private / Admin or Manager
+ */
+export const getUserWorkOverview = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user ID format",
+      });
+    }
+
+    const targetUser = await UserModel.findById(id).select("-password");
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    if (isManagerRequester(req) && targetUser.role === "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Managers cannot inspect administrator accounts.",
+      });
+    }
+
+    const work = await getScopedEmployeeWorkOverview(id, req.user);
+    return res.status(200).json({
+      success: true,
+      user: targetUser,
+      ...work,
+    });
+  } catch (error) {
+    console.error("getUserWorkOverview error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching employee work overview",
+    });
+  }
+};
+
+/**
+ * @desc    Get read-only Task Activity Logs (scoped to permitted projects/tasks)
+ * @route   GET /api/admin/task-logs
+ * @access  Private / Admin or Manager
+ */
+export const getTaskLogs = async (req, res) => {
+  try {
+    if (!isAdminRequester(req) && !isManagerRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Admin or Manager role required.",
+      });
+    }
+
+    const result = await getScopedTaskLogs(req.user, req.query || {});
+    if (result.forbiddenProject) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to view task logs for this project.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      count: result.logs.length,
+      logs: result.logs,
+      data: result.logs,
+      pagination: {
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
+        totalPages: result.totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("getTaskLogs error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching task activity logs",
+    });
+  }
+};
+
+/**
+ * @desc    Get Overdue Tasks with daysOverdue, filters, and pagination (scoped)
+ * @route   GET /api/admin/overdue-tasks
+ * @access  Private / Admin or Manager
+ */
+export const getOverdueTasks = async (req, res) => {
+  try {
+    if (!isAdminRequester(req) && !isManagerRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Admin or Manager role required.",
+      });
+    }
+
+    const result = await getScopedOverdueTasks(req.user, req.query || {});
+    if (result.forbiddenProject) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to view overdue tasks for this project.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      count: result.tasks.length,
+      totalOverdue: result.total,
+      tasks: result.tasks,
+      data: result.tasks,
+      pagination: {
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
+        totalPages: result.totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("getOverdueTasks error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching overdue tasks",
+    });
+  }
+};
+
+/**
+ * @desc    Get System Audit Logs (Admin only)
+ * @route   GET /api/admin/audit-logs
+ * @access  Private / Admin
+ */
+export const getAuditLogs = async (req, res) => {
+  try {
+    if (!isAdminRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can access system audit logs.",
+      });
+    }
+
+    const result = await getAdminSystemActivityLogs(req.query || {});
+
+    return res.status(200).json({
+      success: true,
+      count: result.logs.length,
+      logs: result.logs,
+      pagination: {
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
+        totalPages: result.totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("getAuditLogs error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching system audit logs",
+    });
+  }
+};
+
+/**
+ * @desc    Get full Administrative Monitoring Overview (Admin: org-wide; Manager: permitted scope)
+ * @route   GET /api/admin/overview
+ * @access  Private / Admin or Manager
+ */
+export const getAdminOverview = async (req, res) => {
+  try {
+    if (!isAdminRequester(req) && !isManagerRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Admin or Manager role required.",
+      });
+    }
+
+    const dashboard = isManagerRequester(req)
+      ? await buildManagerDashboardData(req.user)
+      : await buildAdminOrganizationDashboard(req.user);
+
+    return res.status(200).json({
+      success: true,
+      dashboard,
+      stats: dashboard.summary,
+    });
+  } catch (error) {
+    console.error("getAdminOverview error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching administrative overview",
+    });
+  }
+};
+
+/**
+ * @desc    Get Projects for Administrative Monitoring (Admin: all; Manager: permitted scope)
+ * @route   GET /api/admin/projects
+ * @access  Private / Admin or Manager
+ */
+export const getAdminProjects = async (req, res) => {
+  try {
+    if (!isAdminRequester(req) && !isManagerRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Admin or Manager role required.",
+      });
+    }
+
+    const result = await getScopedAdminProjects(req.user, req.query || {});
+    return res.status(200).json({
+      success: true,
+      count: result.projects.length,
+      projects: result.projects,
+      data: result.projects,
+      pagination: {
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
+        totalPages: result.totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("getAdminProjects error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching administrative projects",
+    });
+  }
+};
+
+/**
+ * @desc    Get Tasks for Administrative Monitoring (Admin: all; Manager: permitted scope)
+ * @route   GET /api/admin/tasks
+ * @access  Private / Admin or Manager
+ */
+export const getAdminTasks = async (req, res) => {
+  try {
+    if (!isAdminRequester(req) && !isManagerRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Admin or Manager role required.",
+      });
+    }
+
+    const result = await getScopedAdminTasks(req.user, req.query || {});
+    return res.status(200).json({
+      success: true,
+      count: result.tasks.length,
+      tasks: result.tasks,
+      data: result.tasks,
+      pagination: {
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
+        totalPages: result.totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("getAdminTasks error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching administrative tasks",
+    });
+  }
+};
+
+/**
+ * @desc    Get System Role Permissions Matrix (Admin only)
+ * @route   GET /api/admin/permissions
+ * @access  Private / Admin
+ */
+export const getPermissionsMatrix = async (req, res) => {
+  try {
+    if (!isAdminRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can inspect system permissions.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      permissions: getRolePermissionsMatrix(),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching role permissions",
+    });
+  }
+};
+
+/**
+ * @desc    Update System Role Permissions Matrix (Admin only)
+ * @route   PATCH /api/admin/permissions
+ * @access  Private / Admin
+ */
+export const updatePermissionsMatrix = async (req, res) => {
+  try {
+    if (!isAdminRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can modify system permissions.",
+      });
+    }
+
+    const { role, permissionKey, value } = req.body || {};
+    const permissions = updateRolePermissionMatrix(role, permissionKey, value);
+
+    return res.status(200).json({
+      success: true,
+      message: `Permission '${permissionKey}' updated for ${role}`,
+      permissions,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Server error updating role permissions",
+    });
+  }
+};
+
 

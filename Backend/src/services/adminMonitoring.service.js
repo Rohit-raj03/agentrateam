@@ -1,0 +1,1200 @@
+import mongoose from "mongoose";
+import UserModel from "../models/user.model.js";
+import ProjectModel from "../models/project.model.js";
+import TaskModel from "../models/task.model.js";
+import TaskLogModel from "../models/taskLog.model.js";
+import AuditLogModel from "../models/auditLog.model.js";
+import CommentModel from "../models/comment.model.js";
+import Invitation from "../models/invitation.model.js";
+import { escapeRegex } from "../utils/regex.util.js";
+import { parsePagination } from "../utils/controller.util.js";
+
+const COMPLETED_STATUSES = new Set(["COMPLETED", "DONE"]);
+const COMPLETED_STATUS_VALUES = ["COMPLETED", "Done", "DONE"];
+
+export const isCompletedTaskStatus = (status = "") =>
+  COMPLETED_STATUSES.has(String(status).trim().toUpperCase());
+
+export const getStartOfToday = () => {
+  const now = new Date();
+  now.setUTCHours(0, 0, 0, 0);
+  return now;
+};
+
+export const calculateDaysOverdue = (dueDate, referenceDate = getStartOfToday()) => {
+  if (!dueDate) return 0;
+  const due = new Date(dueDate);
+  if (Number.isNaN(due.getTime())) return 0;
+  const dueDay = new Date(due);
+  dueDay.setUTCHours(0, 0, 0, 0);
+  const diffMs = referenceDate.getTime() - dueDay.getTime();
+  if (diffMs <= 0) return 0;
+  return Math.max(1, Math.floor(diffMs / 86400000));
+};
+
+/**
+ * Build real Daily / Weekly / Monthly completion & created buckets from task documents.
+ */
+export const buildTaskVelocityBuckets = (tasks = []) => {
+  const now = new Date();
+  const buildSeries = (mode) => {
+    const buckets = [];
+    if (mode === "Daily") {
+      for (let i = 6; i >= 0; i--) {
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1);
+        buckets.push({
+          label: start.toLocaleDateString("en-US", { weekday: "short" }),
+          start,
+          end,
+          completed: 0,
+          created: 0,
+        });
+      }
+    } else if (mode === "Weekly") {
+      for (let i = 5; i >= 0; i--) {
+        const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 - i * 7);
+        const start = new Date(end.getTime() - 7 * 24 * 60 * 60 * 1000);
+        buckets.push({
+          label: i === 0 ? "This Wk" : `W-${i}`,
+          start,
+          end,
+          completed: 0,
+          created: 0,
+        });
+      }
+    } else {
+      for (let i = 5; i >= 0; i--) {
+        const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+        buckets.push({
+          label: start.toLocaleDateString("en-US", { month: "short" }),
+          start,
+          end,
+          completed: 0,
+          created: 0,
+        });
+      }
+    }
+
+    for (const task of tasks) {
+      const createdRaw = task.createdAt || task.startDate || task.updatedAt;
+      if (createdRaw) {
+        const cd = new Date(createdRaw);
+        if (!Number.isNaN(cd.getTime())) {
+          const b = buckets.find((bk) => cd >= bk.start && cd < bk.end);
+          if (b) b.created += 1;
+        }
+      }
+      if (isCompletedTaskStatus(task.status)) {
+        const doneRaw = task.updatedAt || task.createdAt || task.dueDate;
+        if (doneRaw) {
+          const dd = new Date(doneRaw);
+          if (!Number.isNaN(dd.getTime())) {
+            const b = buckets.find((bk) => dd >= bk.start && dd < bk.end);
+            if (b) b.completed += 1;
+          }
+        }
+      }
+    }
+
+    return buckets.map(({ label, completed, created }) => ({
+      label,
+      completed,
+      created,
+    }));
+  };
+
+  return {
+    Daily: buildSeries("Daily"),
+    Weekly: buildSeries("Weekly"),
+    Monthly: buildSeries("Monthly"),
+  };
+};
+
+/**
+ * Resolve accessible projects and task visibility scope for a given user.
+ * Admins see all projects and tasks. Managers and members only see projects
+ * they own, manage, or belong to, plus their own individual tasks.
+ */
+export const resolveAccessibleScope = async (user) => {
+  const userId = user?._id || user?.id;
+  if (!user || user.role === "admin") {
+    return {
+      isAdmin: true,
+      projectQuery: {},
+      accessibleProjectIds: null,
+      taskScopeCondition: null,
+    };
+  }
+
+  const projectQuery = {
+    $or: [
+      { manager: userId },
+      { owner: userId },
+      { "members.user": userId },
+      { members: userId },
+    ],
+  };
+
+  const accessibleProjects = await ProjectModel.find(projectQuery).select("_id");
+  const accessibleProjectIds = accessibleProjects.map((p) => p._id);
+
+  const taskScopeCondition = {
+    $or: [
+      { project: { $in: accessibleProjectIds } },
+      {
+        $and: [
+          { $or: [{ project: null }, { project: { $exists: false } }] },
+          { $or: [{ creator: userId }, { assignees: userId }] },
+        ],
+      },
+    ],
+  };
+
+  return {
+    isAdmin: false,
+    projectQuery,
+    accessibleProjectIds,
+    taskScopeCondition,
+  };
+};
+
+/**
+ * Compute per-project task counts & progress percentage for a list of projects.
+ */
+const buildProjectProgressList = async (projects = []) => {
+  if (!projects.length) return [];
+
+  const projectIds = projects.map((p) => p._id);
+  const stats = await TaskModel.aggregate([
+    { $match: { project: { $in: projectIds } } },
+    {
+      $group: {
+        _id: "$project",
+        total: { $sum: 1 },
+        completed: {
+          $sum: {
+            $cond: [{ $in: ["$status", COMPLETED_STATUS_VALUES] }, 1, 0],
+          },
+        },
+      },
+    },
+  ]);
+
+  const statMap = new Map();
+  for (const row of stats) {
+    statMap.set(row._id.toString(), {
+      total: row.total || 0,
+      completed: row.completed || 0,
+    });
+  }
+
+  return projects.map((p) => {
+    const obj = typeof p.toObject === "function" ? p.toObject() : { ...p };
+    const counts = statMap.get(obj._id.toString()) || { total: 0, completed: 0 };
+    const progress =
+      counts.total > 0 ? Math.round((counts.completed / counts.total) * 100) : 0;
+
+    return {
+      ...obj,
+      id: obj._id,
+      tasksCount: counts.total,
+      completedTasksCount: counts.completed,
+      progress,
+    };
+  });
+};
+
+/**
+ * Retrieve read-only scoped task activity logs.
+ * Combines explicit TaskLog entries, Task Deletion AuditLogs, and fallback Task lifecycle items.
+ */
+export const getScopedTaskLogs = async (user, queryParams = {}) => {
+  const { search = "", action = "ALL", projectId = "ALL", page, limit } = queryParams;
+  const scope = await resolveAccessibleScope(user);
+  const { pageNum, limitNum } = parsePagination({ page, limit });
+
+  const logFilter = {};
+  const auditFilter = {};
+
+  if (!scope.isAdmin) {
+    const userId = user._id || user.id;
+    // Only return logs for tasks in accessible projects or tasks created/assigned to the manager
+    const scopedTasks = await TaskModel.find(scope.taskScopeCondition).select("_id");
+    const scopedTaskIds = scopedTasks.map((t) => t._id);
+
+    logFilter.$or = [
+      { projectId: { $in: scope.accessibleProjectIds } },
+      { taskId: { $in: scopedTaskIds } },
+    ];
+    auditFilter.$or = [
+      { projectId: { $in: scope.accessibleProjectIds } },
+      { deletedBy: userId },
+    ];
+  }
+
+  if (projectId && projectId !== "ALL") {
+    if (!mongoose.Types.ObjectId.isValid(projectId)) {
+      return { logs: [], total: 0, page: pageNum, limit: limitNum, totalPages: 1 };
+    }
+    if (
+      !scope.isAdmin &&
+      !scope.accessibleProjectIds.some((id) => id.toString() === projectId.toString())
+    ) {
+      return { logs: [], total: 0, page: pageNum, limit: limitNum, totalPages: 1, forbiddenProject: true };
+    }
+    logFilter.projectId = projectId;
+    auditFilter.projectId = projectId;
+  }
+
+  const [taskLogs, auditLogs, recentScopedTasks] = await Promise.all([
+    TaskLogModel.find(logFilter)
+      .populate("performedBy", "name email avatar username role")
+      .sort({ timestamp: -1 })
+      .limit(200)
+      .lean(),
+    AuditLogModel.find(auditFilter)
+      .populate("deletedBy", "name email avatar username role")
+      .sort({ timestamp: -1 })
+      .limit(100)
+      .lean(),
+    TaskModel.find(
+      projectId && projectId !== "ALL"
+        ? scope.isAdmin
+          ? { project: projectId }
+          : { $and: [scope.taskScopeCondition, { project: projectId }] }
+        : scope.taskScopeCondition || {}
+    )
+      .populate("project", "name key color")
+      .populate("creator", "name email avatar username")
+      .sort({ updatedAt: -1 })
+      .limit(100)
+      .lean(),
+  ]);
+
+  const normalized = [];
+  const loggedTaskKeys = new Set();
+
+  for (const log of taskLogs) {
+    const key = `${log.taskId?.toString() || ""}:${log.action}:${new Date(log.timestamp).getTime()}`;
+    loggedTaskKeys.add(`${log.taskId?.toString() || ""}:${log.action}`);
+    normalized.push({
+      id: `tlog-${log._id}`,
+      _id: log._id,
+      action: log.action,
+      taskId: log.taskId,
+      taskTitle: log.taskTitle,
+      projectId: log.projectId,
+      projectName: log.projectName || "Individual Task",
+      previousStatus: log.previousStatus || "",
+      newStatus: log.newStatus || "",
+      previousPriority: log.previousPriority || "",
+      newPriority: log.newPriority || "",
+      details: log.details || "",
+      updatedBy: {
+        id: log.performedBy?._id || log.performedBy,
+        name: log.performedBy?.name || log.performedByName || "Team Member",
+        email: log.performedBy?.email || log.performedByEmail || "",
+        avatar: log.performedBy?.avatar || "",
+      },
+      timestamp: log.timestamp || log.createdAt,
+      _dedupeKey: key,
+    });
+  }
+
+  for (const audit of auditLogs) {
+    if (loggedTaskKeys.has(`${audit.taskId?.toString() || ""}:TASK_DELETED`)) {
+      continue;
+    }
+    normalized.push({
+      id: `audit-${audit._id}`,
+      _id: audit._id,
+      action: "TASK_DELETED",
+      taskId: audit.taskId,
+      taskTitle: audit.taskTitle,
+      projectId: audit.projectId || null,
+      projectName: audit.projectName || "Individual Task",
+      previousStatus: "",
+      newStatus: "DELETED",
+      details: audit.reason ? `Deleted: ${audit.reason}` : "Task deleted",
+      updatedBy: {
+        id: audit.deletedBy?._id || audit.deletedBy,
+        name: audit.deletedBy?.name || audit.deletedByName || "Team Member",
+        email: audit.deletedBy?.email || audit.deletedByEmail || "",
+        avatar: audit.deletedBy?.avatar || "",
+      },
+      timestamp: audit.timestamp || audit.createdAt,
+    });
+  }
+
+  // Fallback synthesis only for existing seeded tasks that have no TaskLog entries yet
+  for (const task of recentScopedTasks) {
+    const tid = task._id?.toString();
+    if (!loggedTaskKeys.has(`${tid}:TASK_CREATED`)) {
+      normalized.push({
+        id: `tinit-${tid}`,
+        taskId: task._id,
+        taskTitle: task.title,
+        projectId: task.project?._id || task.project || null,
+        projectName: task.project?.name || task.projectName || "Individual Task",
+        previousStatus: "",
+        newStatus: task.status || "TODO",
+        details: `Task tracked with status ${task.status || "TODO"} (${task.priority || "MEDIUM"} priority)`,
+        action: "TASK_CREATED",
+        updatedBy: {
+          id: task.creator?._id || task.creator,
+          name: task.creator?.name || "Team Member",
+          email: task.creator?.email || "",
+          avatar: task.creator?.avatar || "",
+        },
+        timestamp: task.createdAt || task.updatedAt,
+      });
+    }
+  }
+
+  normalized.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+  const q = search.trim().toLowerCase();
+  const filtered = normalized.filter((item) => {
+    const matchesAction = action === "ALL" || item.action === action;
+    const matchesSearch =
+      !q ||
+      (item.taskTitle || "").toLowerCase().includes(q) ||
+      (item.projectName || "").toLowerCase().includes(q) ||
+      (item.details || "").toLowerCase().includes(q) ||
+      (item.updatedBy?.name || "").toLowerCase().includes(q) ||
+      (item.action || "").toLowerCase().includes(q);
+    return matchesAction && matchesSearch;
+  });
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / limitNum));
+  const safePage = Math.min(pageNum, totalPages);
+  const start = (safePage - 1) * limitNum;
+  const logs = filtered.slice(start, start + limitNum);
+
+  return {
+    logs,
+    total,
+    page: safePage,
+    limit: limitNum,
+    totalPages,
+  };
+};
+
+/**
+ * Retrieve scoped overdue tasks with accurate daysOverdue, filters, and pagination.
+ */
+export const getScopedOverdueTasks = async (user, queryParams = {}) => {
+  const {
+    search = "",
+    priority = "ALL",
+    status = "ALL",
+    projectId = "ALL",
+    assignee = "ALL",
+    page,
+    limit,
+  } = queryParams;
+
+  const scope = await resolveAccessibleScope(user);
+  const { pageNum, limitNum, skip } = parsePagination({ page, limit });
+  const todayStart = getStartOfToday();
+
+  const andConditions = [
+    { dueDate: { $lt: todayStart, $ne: null } },
+    { status: { $nin: COMPLETED_STATUS_VALUES } },
+  ];
+
+  if (!scope.isAdmin && scope.taskScopeCondition) {
+    andConditions.push(scope.taskScopeCondition);
+  }
+
+  if (projectId && projectId !== "ALL") {
+    if (!mongoose.Types.ObjectId.isValid(projectId)) {
+      return { tasks: [], total: 0, page: pageNum, limit: limitNum, totalPages: 1 };
+    }
+    if (
+      !scope.isAdmin &&
+      !scope.accessibleProjectIds.some((id) => id.toString() === projectId.toString())
+    ) {
+      return { tasks: [], total: 0, page: pageNum, limit: limitNum, totalPages: 1, forbiddenProject: true };
+    }
+    andConditions.push({ project: projectId });
+  }
+
+  if (priority && priority !== "ALL") {
+    andConditions.push({
+      priority: { $regex: new RegExp(`^${escapeRegex(priority.trim())}$`, "i") },
+    });
+  }
+
+  if (status && status !== "ALL" && status !== "OVERDUE") {
+    andConditions.push({
+      status: { $regex: new RegExp(`^${escapeRegex(status.trim())}$`, "i") },
+    });
+  }
+
+  if (assignee && assignee !== "ALL" && mongoose.Types.ObjectId.isValid(assignee)) {
+    andConditions.push({ assignees: assignee });
+  }
+
+  if (search && search.trim()) {
+    const s = escapeRegex(search.trim());
+    andConditions.push({
+      $or: [
+        { title: { $regex: s, $options: "i" } },
+        { description: { $regex: s, $options: "i" } },
+        { projectName: { $regex: s, $options: "i" } },
+        { assignedTo: { $regex: s, $options: "i" } },
+      ],
+    });
+  }
+
+  const finalQuery = { $and: andConditions };
+
+  const [total, rawTasks] = await Promise.all([
+    TaskModel.countDocuments(finalQuery),
+    TaskModel.find(finalQuery)
+      .populate("project", "name key color status")
+      .populate("creator", "name email avatar username")
+      .populate("assignees", "name email avatar username jobTitle role")
+      .sort({ dueDate: 1 })
+      .skip(skip)
+      .limit(limitNum),
+  ]);
+
+  const tasks = rawTasks.map((t) => {
+    const obj = typeof t.toJSON === "function" ? t.toJSON() : { ...t };
+    obj.daysOverdue = calculateDaysOverdue(obj.dueDate, todayStart);
+    return obj;
+  });
+
+  return {
+    tasks,
+    total,
+    page: pageNum,
+    limit: limitNum,
+    totalPages: Math.max(1, Math.ceil(total / limitNum)),
+  };
+};
+
+/**
+ * Build complete Manager Dashboard payload from real database data within permitted scope.
+ */
+export const buildManagerDashboardData = async (user) => {
+  const scope = await resolveAccessibleScope(user);
+  const todayStart = getStartOfToday();
+
+  const employeeBaseQuery = {
+    role: { $ne: "admin" },
+    approvalStatus: { $ne: "revoked" },
+  };
+
+  const [
+    totalEmployees,
+    activeEmployees,
+    inactiveEmployees,
+    projects,
+    tasks,
+    recentLogsResult,
+    recentEmployees,
+    recentComments,
+    invitationsList,
+  ] = await Promise.all([
+    UserModel.countDocuments(employeeBaseQuery),
+    UserModel.countDocuments({ ...employeeBaseQuery, isActive: true }),
+    UserModel.countDocuments({ ...employeeBaseQuery, isActive: false }),
+    ProjectModel.find(scope.projectQuery)
+      .populate("manager", "name email avatar username")
+      .populate("owner", "name email avatar username")
+      .sort({ updatedAt: -1 })
+      .lean(),
+    TaskModel.find(scope.taskScopeCondition || {})
+      .populate("project", "name key color status")
+      .populate("assignees", "name email avatar username department jobTitle")
+      .populate("creator", "name email avatar username")
+      .sort({ updatedAt: -1 })
+      .lean(),
+    getScopedTaskLogs(user, { page: 1, limit: 8 }),
+    UserModel.find(employeeBaseQuery)
+      .select("name email avatar username role department jobTitle isActive approvalStatus updatedAt createdAt")
+      .sort({ updatedAt: -1 })
+      .limit(8)
+      .lean(),
+    CommentModel.find(
+      scope.isAdmin
+        ? {}
+        : {
+            $or: [
+              { project: { $in: scope.accessibleProjectIds } },
+              { author: user._id || user.id },
+            ],
+          }
+    )
+      .populate("author", "name email avatar username")
+      .populate("task", "title")
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .lean(),
+    Invitation.find(scope.isAdmin ? {} : { role: { $ne: "admin" } })
+      .select("status")
+      .lean(),
+  ]);
+
+  const projectProgress = await buildProjectProgressList(projects);
+
+  let completedTasks = 0;
+  let pendingTasks = 0;
+  let overdueTasks = 0;
+  const workloadMap = new Map();
+  const upcomingDeadlines = [];
+
+  for (const task of tasks) {
+    const done = isCompletedTaskStatus(task.status);
+    if (done) {
+      completedTasks += 1;
+    } else {
+      pendingTasks += 1;
+    }
+
+    const daysOverdue = !done ? calculateDaysOverdue(task.dueDate, todayStart) : 0;
+    if (daysOverdue > 0) {
+      overdueTasks += 1;
+    } else if (!done && task.dueDate) {
+      const due = new Date(task.dueDate);
+      if (!Number.isNaN(due.getTime()) && due >= todayStart) {
+        upcomingDeadlines.push({
+          id: task._id,
+          _id: task._id,
+          title: task.title,
+          status: task.status,
+          priority: task.priority,
+          dueDate: task.dueDate,
+          projectName: task.project?.name || task.projectName || "Individual Task",
+          assignees: (task.assignees || []).map((a) => ({
+            id: a._id || a,
+            name: a.name || "",
+            avatar: a.avatar || "",
+          })),
+        });
+      }
+    }
+
+    for (const assignee of task.assignees || []) {
+      const aId = (assignee?._id || assignee)?.toString();
+      if (!aId) continue;
+      if (!workloadMap.has(aId)) {
+        workloadMap.set(aId, {
+          userId: aId,
+          name: assignee.name || "Employee",
+          email: assignee.email || "",
+          avatar: assignee.avatar || "",
+          department: assignee.department || "",
+          jobTitle: assignee.jobTitle || "",
+          totalTasks: 0,
+          completedTasks: 0,
+          pendingTasks: 0,
+          overdueTasks: 0,
+        });
+      }
+      const entry = workloadMap.get(aId);
+      entry.totalTasks += 1;
+      if (done) {
+        entry.completedTasks += 1;
+      } else {
+        entry.pendingTasks += 1;
+        if (daysOverdue > 0) entry.overdueTasks += 1;
+      }
+    }
+  }
+
+  upcomingDeadlines.sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
+  const employeeWorkload = Array.from(workloadMap.values()).sort(
+    (a, b) => b.pendingTasks - a.pendingTasks || b.totalTasks - a.totalTasks
+  );
+
+  // Build real Recent Employee Activities from employee updates, task comments, and task logs
+  const employeeActivities = [];
+
+  for (const log of recentLogsResult.logs) {
+    employeeActivities.push({
+      id: `emp-log-${log.id}`,
+      type: "task",
+      actorName: log.updatedBy?.name || "Team Member",
+      actorAvatar: log.updatedBy?.avatar || "",
+      action: log.action === "TASK_CREATED"
+        ? "created task"
+        : log.action === "TASK_STATUS_CHANGED"
+        ? `moved "${log.taskTitle}" to ${log.newStatus}`
+        : log.action === "TASK_DELETED"
+        ? "deleted task"
+        : "updated task",
+      target: log.taskTitle,
+      projectName: log.projectName,
+      details: log.details,
+      timestamp: log.timestamp,
+    });
+  }
+
+  for (const c of recentComments) {
+    employeeActivities.push({
+      id: `emp-comment-${c._id}`,
+      type: "comment",
+      actorName: c.author?.name || "Team Member",
+      actorAvatar: c.author?.avatar || "",
+      action: "commented on",
+      target: c.task?.title || "Task",
+      details: (c.content || "").slice(0, 90),
+      timestamp: c.createdAt,
+    });
+  }
+
+  for (const emp of recentEmployees) {
+    employeeActivities.push({
+      id: `emp-account-${emp._id}`,
+      type: "account",
+      actorName: emp.name || emp.username || "Employee",
+      actorAvatar: emp.avatar || "",
+      action: emp.isActive ? "account active" : "account inactive",
+      target: emp.jobTitle || emp.department || "Employee",
+      details: `${emp.department || "General"} • ${emp.role}`,
+      timestamp: emp.updatedAt || emp.createdAt,
+    });
+  }
+
+  employeeActivities.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+  const activeProjectsCount = projectProgress.filter((p) => {
+    const s = (p.status || "").toUpperCase();
+    return s === "ACTIVE" || s === "IN_PROGRESS";
+  }).length;
+
+  const invitationStats = {
+    total: invitationsList.length,
+    pending: invitationsList.filter((i) => i.status === "pending").length,
+    accepted: invitationsList.filter((i) => i.status === "accepted").length,
+    revoked: invitationsList.filter((i) => i.status === "revoked" || i.status === "expired").length,
+  };
+
+  return {
+    summary: {
+      totalEmployees,
+      activeEmployees,
+      inactiveEmployees,
+      totalProjects: projectProgress.length,
+      activeProjects: activeProjectsCount,
+      totalTasks: tasks.length,
+      completedTasks,
+      pendingTasks,
+      overdueTasks,
+      invitationStats,
+    },
+    invitationStats,
+    taskVelocityChart: buildTaskVelocityBuckets(tasks),
+    recentEmployeeActivities: employeeActivities.slice(0, 8),
+    recentTaskActivities: recentLogsResult.logs,
+    projectProgress: projectProgress.slice(0, 8),
+    employeeWorkload: employeeWorkload.slice(0, 10),
+    upcomingDeadlines: upcomingDeadlines.slice(0, 8),
+  };
+};
+
+/**
+ * Build organization-wide Admin Dashboard payload (Admin role only).
+ */
+export const buildAdminOrganizationDashboard = async (adminUser) => {
+  const managerBase = await buildManagerDashboardData(adminUser);
+
+  const [
+    totalUsers,
+    activeUsers,
+    inactiveUsers,
+    totalAdmins,
+    totalManagers,
+    totalMembers,
+    systemActivitiesResult,
+  ] = await Promise.all([
+    UserModel.countDocuments({ approvalStatus: { $ne: "revoked" } }),
+    UserModel.countDocuments({ isActive: true, approvalStatus: { $ne: "revoked" } }),
+    UserModel.countDocuments({ isActive: false, approvalStatus: { $ne: "revoked" } }),
+    UserModel.countDocuments({ role: "admin" }),
+    UserModel.countDocuments({ role: "manager" }),
+    UserModel.countDocuments({ role: "member" }),
+    getAdminSystemActivityLogs({ page: 1, limit: 10 }),
+  ]);
+
+  return {
+    ...managerBase,
+    summary: {
+      ...managerBase.summary,
+      totalUsers,
+      activeUsers,
+      inactiveUsers,
+      totalAdmins,
+      totalManagers,
+      totalMembers,
+    },
+    recentSystemActivities: systemActivitiesResult.logs || [],
+  };
+};
+
+/**
+ * Retrieve projects for Admin/Manager monitoring console strictly within requester scope.
+ */
+export const getScopedAdminProjects = async (user, queryParams = {}) => {
+  const { search = "", status = "ALL", page, limit } = queryParams;
+  const scope = await resolveAccessibleScope(user);
+  const { pageNum, limitNum, skip } = parsePagination({ page, limit });
+
+  const andConditions = [];
+  if (!scope.isAdmin && scope.projectQuery) {
+    andConditions.push(scope.projectQuery);
+  }
+  if (status && status !== "ALL") {
+    andConditions.push({
+      status: { $regex: new RegExp(`^${escapeRegex(status.trim())}$`, "i") },
+    });
+  }
+  if (search && search.trim()) {
+    const s = escapeRegex(search.trim());
+    andConditions.push({
+      $or: [
+        { name: { $regex: s, $options: "i" } },
+        { category: { $regex: s, $options: "i" } },
+        { description: { $regex: s, $options: "i" } },
+      ],
+    });
+  }
+
+  const query = andConditions.length > 0 ? { $and: andConditions } : {};
+
+  const [total, rawProjects] = await Promise.all([
+    ProjectModel.countDocuments(query),
+    ProjectModel.find(query)
+      .populate("manager", "name email avatar username jobTitle")
+      .populate("owner", "name email avatar username jobTitle")
+      .populate("members.user", "name email avatar username jobTitle")
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(limitNum),
+  ]);
+
+  const enriched = await buildProjectProgressList(rawProjects.map((p) => (p.toJSON ? p.toJSON() : p)));
+
+  return {
+    projects: enriched,
+    total,
+    page: pageNum,
+    limit: limitNum,
+    totalPages: Math.max(1, Math.ceil(total / limitNum)),
+  };
+};
+
+/**
+ * Retrieve tasks for Admin/Manager monitoring console strictly within requester scope.
+ */
+export const getScopedAdminTasks = async (user, queryParams = {}) => {
+  const { search = "", status = "ALL", priority = "ALL", page, limit } = queryParams;
+  const scope = await resolveAccessibleScope(user);
+  const { pageNum, limitNum, skip } = parsePagination({ page, limit });
+
+  const andConditions = [];
+  if (!scope.isAdmin && scope.taskScopeCondition) {
+    andConditions.push(scope.taskScopeCondition);
+  }
+  if (status && status !== "ALL" && status !== "OVERDUE") {
+    andConditions.push({
+      status: { $regex: new RegExp(`^${escapeRegex(status.trim())}$`, "i") },
+    });
+  }
+  if (priority && priority !== "ALL") {
+    andConditions.push({
+      priority: { $regex: new RegExp(`^${escapeRegex(priority.trim())}$`, "i") },
+    });
+  }
+  if (search && search.trim()) {
+    const s = escapeRegex(search.trim());
+    andConditions.push({
+      $or: [
+        { title: { $regex: s, $options: "i" } },
+        { description: { $regex: s, $options: "i" } },
+        { projectName: { $regex: s, $options: "i" } },
+        { assignedTo: { $regex: s, $options: "i" } },
+      ],
+    });
+  }
+
+  const query = andConditions.length > 0 ? { $and: andConditions } : {};
+
+  const [total, tasks] = await Promise.all([
+    TaskModel.countDocuments(query),
+    TaskModel.find(query)
+      .populate("project", "name key color status manager owner members")
+      .populate("creator", "name email avatar username jobTitle")
+      .populate("assignees", "name email avatar username jobTitle role")
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(limitNum),
+  ]);
+
+  return {
+    tasks,
+    total,
+    page: pageNum,
+    limit: limitNum,
+    totalPages: Math.max(1, Math.ceil(total / limitNum)),
+  };
+};
+
+const rolePermissionsStore = {
+  Admin: {
+    manage_users: true,
+    manage_projects: true,
+    manage_tasks: true,
+    manage_teams: true,
+    view_analytics: true,
+    manage_settings: true,
+  },
+  "Project Manager": {
+    manage_users: false,
+    manage_projects: true,
+    manage_tasks: true,
+    manage_teams: true,
+    view_analytics: true,
+    manage_settings: false,
+  },
+  Member: {
+    manage_users: false,
+    manage_projects: true,
+    manage_tasks: true,
+    manage_teams: false,
+    view_analytics: false,
+    manage_settings: false,
+  },
+};
+
+export const getRolePermissionsMatrix = () =>
+  JSON.parse(JSON.stringify(rolePermissionsStore));
+
+export const updateRolePermissionMatrix = (role, permissionKey, value) => {
+  if (!rolePermissionsStore[role]) {
+    const err = new Error(`Invalid role '${role}'`);
+    err.statusCode = 400;
+    throw err;
+  }
+  if (role === "Admin") {
+    const err = new Error("Admin permissions cannot be modified.");
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!(permissionKey in rolePermissionsStore[role])) {
+    const err = new Error(`Invalid permission key '${permissionKey}'`);
+    err.statusCode = 400;
+    throw err;
+  }
+  rolePermissionsStore[role][permissionKey] = Boolean(value);
+  return getRolePermissionsMatrix();
+};
+
+/**
+ * Retrieve permitted projects and tasks assigned to / created by a specific employee.
+ * Respects requester scope so Managers only see shared/permitted projects & tasks.
+ */
+export const getScopedEmployeeWorkOverview = async (targetUserId, requester) => {
+  if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
+    return { projects: [], tasks: [] };
+  }
+
+  const scope = await resolveAccessibleScope(requester);
+  const memberMatch = {
+    $or: [
+      { manager: targetUserId },
+      { owner: targetUserId },
+      { "members.user": targetUserId },
+      { members: targetUserId },
+    ],
+  };
+
+  const projectQuery = scope.isAdmin
+    ? memberMatch
+    : { $and: [scope.projectQuery, memberMatch] };
+
+  const taskParticipantMatch = {
+    $or: [{ assignees: targetUserId }, { creator: targetUserId }],
+  };
+
+  const taskQuery = scope.isAdmin
+    ? taskParticipantMatch
+    : { $and: [scope.taskScopeCondition, taskParticipantMatch] };
+
+  const [projects, tasks] = await Promise.all([
+    ProjectModel.find(projectQuery)
+      .select("name key status color category dueDate")
+      .sort({ updatedAt: -1 })
+      .limit(20)
+      .lean(),
+    TaskModel.find(taskQuery)
+      .populate("project", "name key color")
+      .select("title status priority dueDate project projectName updatedAt")
+      .sort({ updatedAt: -1 })
+      .limit(30)
+      .lean(),
+  ]);
+
+  const todayStart = getStartOfToday();
+  const projectsWithStats = await buildProjectProgressList(projects);
+  const formattedTasks = tasks.map((t) => ({
+    id: t._id,
+    _id: t._id,
+    title: t.title,
+    status: t.status,
+    priority: t.priority,
+    dueDate: t.dueDate,
+    projectName: t.project?.name || t.projectName || "Individual Task",
+    isOverdue: !isCompletedTaskStatus(t.status) && calculateDaysOverdue(t.dueDate, todayStart) > 0,
+  }));
+
+  return {
+    projects: projectsWithStats,
+    tasks: formattedTasks,
+  };
+};
+
+/**
+ * Safely record a non-blocking task activity log without failing primary mutations.
+ */
+export const recordTaskActivityLog = async ({
+  action,
+  task,
+  project = null,
+  previousStatus = "",
+  newStatus = "",
+  previousPriority = "",
+  newPriority = "",
+  details = "",
+  user,
+}) => {
+  try {
+    if (!task?._id || !user?._id) return null;
+    const isCustomMock = TaskLogModel.create !== mongoose.Model.create;
+    if (mongoose.connection?.readyState !== 1 && !isCustomMock) {
+      return null;
+    }
+
+    return await TaskLogModel.create({
+      action,
+      taskId: task._id,
+      taskTitle: task.title || "Untitled Task",
+      projectId: project?._id || task.project?._id || task.project || null,
+      projectName: project?.name || task.project?.name || task.projectName || "Individual Task",
+      previousStatus,
+      newStatus,
+      previousPriority,
+      newPriority,
+      details,
+      performedBy: user._id,
+      performedByName: user.name || user.username || "Team Member",
+      performedByEmail: user.email || "",
+      timestamp: new Date(),
+    });
+  } catch (err) {
+    console.error("recordTaskActivityLog non-fatal error:", err.message);
+    return null;
+  }
+};
+
+/**
+ * Retrieve consolidated system activity & audit logs for Administrators.
+ * Combines immutable AuditLog records with live Task, Project, User, and Invitation events.
+ */
+export const getAdminSystemActivityLogs = async (queryParams = {}) => {
+  const { pageNum, limitNum, skip } = parsePagination(queryParams);
+
+  const [auditCount, auditLogs] = await Promise.all([
+    AuditLogModel.countDocuments(),
+    AuditLogModel.find()
+      .populate("deletedBy", "name email avatar username")
+      .sort({ timestamp: -1 })
+      .skip(skip)
+      .limit(limitNum)
+      .lean(),
+  ]);
+
+  const formatNormalizedAudit = (a) => {
+    const ts = a.timestamp || a.createdAt || new Date();
+    return {
+      ...a,
+      id: `audit-${a._id}`,
+      user: a.deletedBy?.name || a.deletedByName || "Administrator",
+      userAvatar: a.deletedBy?.avatar || "",
+      action: a.reason ? `deleted task (${a.reason})` : "deleted task",
+      resource: a.taskTitle || a.action || "Task",
+      category: "Tasks",
+      rawTimestamp: ts,
+      timestamp: new Date(ts).toLocaleString(),
+    };
+  };
+
+  if (mongoose.connection?.readyState !== 1) {
+    return {
+      logs: auditLogs.map(formatNormalizedAudit),
+      total: auditCount,
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.max(1, Math.ceil(auditCount / limitNum)),
+    };
+  }
+
+  const [taskLogsRes, projectsRes, usersRes, invitationsRes, fallbackTasksRes] =
+    await Promise.allSettled([
+      TaskLogModel.find()
+        .populate("performedBy", "name email avatar username")
+        .sort({ timestamp: -1 })
+        .limit(40)
+        .lean(),
+      ProjectModel.find()
+        .populate("owner", "name avatar")
+        .populate("manager", "name avatar")
+        .sort({ updatedAt: -1 })
+        .limit(20)
+        .lean(),
+      UserModel.find({ approvalStatus: { $ne: "revoked" } })
+        .select("name email avatar role department jobTitle isActive approvalStatus createdAt updatedAt")
+        .sort({ updatedAt: -1 })
+        .limit(20)
+        .lean(),
+      Invitation.find()
+        .populate("invitedBy", "name avatar")
+        .sort({ updatedAt: -1 })
+        .limit(20)
+        .lean(),
+      TaskModel.find()
+        .populate("creator", "name avatar")
+        .sort({ updatedAt: -1 })
+        .limit(20)
+        .lean(),
+    ]);
+
+  const combined = auditLogs.map(formatNormalizedAudit);
+  const seenTaskIds = new Set(
+    (taskLogsRes.status === "fulfilled" ? taskLogsRes.value : []).map((t) =>
+      t.taskId?.toString()
+    )
+  );
+
+  if (taskLogsRes.status === "fulfilled") {
+    for (const tl of taskLogsRes.value) {
+      const ts = tl.timestamp || tl.createdAt;
+      let actionLabel = "updated task";
+      if (tl.action === "TASK_CREATED") actionLabel = "created task";
+      else if (tl.action === "TASK_STATUS_CHANGED") {
+        actionLabel = tl.newStatus
+          ? `moved task to ${tl.newStatus}`
+          : "changed task status";
+      } else if (tl.action === "TASK_PRIORITY_CHANGED") {
+        actionLabel = "changed task priority";
+      } else if (tl.action === "TASK_ASSIGNED") {
+        actionLabel = "reassigned task";
+      } else if (tl.action === "SUBTASK_TOGGLED") {
+        actionLabel = "updated subtask in";
+      } else if (tl.action === "TASK_DELETED") {
+        actionLabel = "deleted task";
+      }
+
+      combined.push({
+        id: `tlog-${tl._id}`,
+        user: tl.performedBy?.name || tl.performedByName || "Team Member",
+        userAvatar: tl.performedBy?.avatar || "",
+        action: actionLabel,
+        resource: tl.taskTitle || "Task",
+        category: "Tasks",
+        rawTimestamp: ts,
+        timestamp: new Date(ts).toLocaleString(),
+      });
+    }
+  }
+
+  if (fallbackTasksRes.status === "fulfilled") {
+    for (const task of fallbackTasksRes.value) {
+      if (seenTaskIds.has(task._id?.toString())) continue;
+      const ts = task.updatedAt || task.createdAt;
+      combined.push({
+        id: `task-${task._id}`,
+        user: task.creator?.name || "Team Member",
+        userAvatar: task.creator?.avatar || "",
+        action: `tracked task (${task.status || "TODO"})`,
+        resource: task.title || "Task",
+        category: "Tasks",
+        rawTimestamp: ts,
+        timestamp: new Date(ts).toLocaleString(),
+      });
+    }
+  }
+
+  if (projectsRes.status === "fulfilled") {
+    for (const proj of projectsRes.value) {
+      const actor = proj.manager || proj.owner;
+      const ts = proj.updatedAt || proj.createdAt;
+      combined.push({
+        id: `proj-${proj._id}`,
+        user: actor?.name || "Project Lead",
+        userAvatar: actor?.avatar || "",
+        action: `updated project (${proj.status || "ACTIVE"})`,
+        resource: proj.name || "Project",
+        category: "Projects",
+        rawTimestamp: ts,
+        timestamp: new Date(ts).toLocaleString(),
+      });
+    }
+  }
+
+  if (usersRes.status === "fulfilled") {
+    for (const u of usersRes.value) {
+      const ts = u.updatedAt || u.createdAt;
+      combined.push({
+        id: `user-${u._id}`,
+        user: u.name || u.email,
+        userAvatar: u.avatar || "",
+        action: u.isActive ? "account active as" : "account deactivated as",
+        resource: `${u.role} (${u.jobTitle || u.department || "Member"})`,
+        category: "Users",
+        rawTimestamp: ts,
+        timestamp: new Date(ts).toLocaleString(),
+      });
+    }
+  }
+
+  if (invitationsRes.status === "fulfilled") {
+    for (const inv of invitationsRes.value) {
+      const ts = inv.updatedAt || inv.createdAt;
+      combined.push({
+        id: `inv-${inv._id}`,
+        user: inv.invitedBy?.name || "Administrator",
+        userAvatar: inv.invitedBy?.avatar || "",
+        action: `invitation ${inv.status || "pending"} for`,
+        resource: inv.name || inv.email,
+        category: "Teams",
+        rawTimestamp: ts,
+        timestamp: new Date(ts).toLocaleString(),
+      });
+    }
+  }
+
+  combined.sort((a, b) => new Date(b.rawTimestamp) - new Date(a.rawTimestamp));
+
+  const total = combined.length;
+  const totalPages = Math.max(1, Math.ceil(total / limitNum));
+  const safePage = Math.min(pageNum, totalPages);
+  const start = (safePage - 1) * limitNum;
+
+  return {
+    logs: combined.slice(start, start + limitNum),
+    total,
+    page: safePage,
+    limit: limitNum,
+    totalPages,
+  };
+};
+
+

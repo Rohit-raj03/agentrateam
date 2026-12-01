@@ -5,6 +5,8 @@ import {
   changePassword,
   getAllUsers,
   getUserById,
+  getPersonalDashboardSummaryController,
+  searchPersonalWorkspaceController,
 } from "../controllers/user.controller.js";
 import {
   updateProfileAvatar,
@@ -22,6 +24,8 @@ const router = express.Router();
 // Protected user routes
 router.use(protect);
 
+router.get("/dashboard-summary", getPersonalDashboardSummaryController);
+router.get("/search", searchPersonalWorkspaceController);
 router.get("/profile", getUserProfile);
 router.put("/profile", uploadRateLimiter, uploadSingleImage("image", false), updateUserProfile);
 router.put("/change-password", authRateLimiter, changePassword);

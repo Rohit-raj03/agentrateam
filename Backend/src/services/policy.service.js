@@ -243,6 +243,57 @@ export const canDeleteTask = (task, user, project = null) => {
   return false;
 };
 
+export const getUserIdString = (user) =>
+  (user?._id || user?.id || user)?.toString() || "";
+
+/**
+ * Reusable query matching projects where the user is an explicit owner, manager, or member.
+ * Applies identically to Admin, Manager, and Member when viewing their personal workspace.
+ */
+export const buildPersonalProjectQuery = (user) => {
+  const userId = user?._id || user?.id;
+  if (!userId) return { _id: null };
+  return {
+    $or: [
+      { manager: userId },
+      { owner: userId },
+      { "members.user": userId },
+      { members: userId },
+    ],
+  };
+};
+
+/**
+ * Reusable query matching tasks strictly created by or assigned to the authenticated user.
+ * Applies identically to Admin, Manager, and Member in personal workspace views.
+ */
+export const buildPersonalTaskQuery = (user) => {
+  const userId = user?._id || user?.id;
+  if (!userId) return { _id: null };
+  return {
+    $or: [{ creator: userId }, { assignees: userId }],
+  };
+};
+
+/**
+ * Reusable query matching tasks in accessible projects or individual tasks owned/assigned to user.
+ */
+export const buildAccessibleTaskQuery = (accessibleProjectIds = [], user) => {
+  const userId = user?._id || user?.id;
+  if (!userId) return { _id: null };
+  return {
+    $or: [
+      { project: { $in: accessibleProjectIds } },
+      {
+        $and: [
+          { $or: [{ project: null }, { project: { $exists: false } }] },
+          { $or: [{ creator: userId }, { assignees: userId }] },
+        ],
+      },
+    ],
+  };
+};
+
 export default {
   isPopulatedProject,
   canViewProject,
@@ -251,4 +302,8 @@ export default {
   canAccessTask,
   canEditTask,
   canDeleteTask,
+  getUserIdString,
+  buildPersonalProjectQuery,
+  buildPersonalTaskQuery,
+  buildAccessibleTaskQuery,
 };

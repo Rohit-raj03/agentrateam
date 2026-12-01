@@ -236,7 +236,8 @@ const taskSchema = new mongoose.Schema(
 // Virtual for subtasks progress percentage
 taskSchema.virtual("progress").get(function () {
   if (!this.subtasks || this.subtasks.length === 0) {
-    return this.status === "COMPLETED" || this.status === "Done" ? 100 : 0;
+    const normalizedStatus = String(this.status || "").trim().toUpperCase();
+    return normalizedStatus === "COMPLETED" || normalizedStatus === "DONE" ? 100 : 0;
   }
   const completed = this.subtasks.filter((s) => s.completed).length;
   return Math.round((completed / this.subtasks.length) * 100);
@@ -279,7 +280,8 @@ taskSchema.set("toJSON", {
             email: a.email,
             username: a.username,
             avatar: a.avatar,
-            role: a.jobTitle || a.role || "Member",
+            jobTitle: a.jobTitle || "",
+            role: a.role || "member",
           };
         }
         return a;
