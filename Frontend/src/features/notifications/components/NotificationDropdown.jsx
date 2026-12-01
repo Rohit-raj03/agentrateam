@@ -13,8 +13,10 @@ import {
   Clock,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useDispatch } from "react-redux";
 import { useNotifications } from "../hooks/useNotifications.js";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
+import { openTaskOverview } from "../../tasks/store/taskSlice.js";
 
 const TYPE_META = {
   assignment: {
@@ -84,6 +86,12 @@ function isSafeInternalRoute(link) {
   return typeof link === "string" && link.startsWith("/") && !link.startsWith("//");
 }
 
+function extractTaskIdFromLink(link) {
+  if (typeof link !== "string") return null;
+  const match = link.match(/^\/tasks\/([a-fA-F0-9]{24})/);
+  return match ? match[1] : null;
+}
+
 /**
  * Feature Component: NotificationDropdown
  * Layer: features/notifications/components/
@@ -92,6 +100,7 @@ function isSafeInternalRoute(link) {
  */
 export const NotificationDropdown = ({ onOpen }) => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const {
     notifications = [],
     unreadCount = 0,
@@ -165,6 +174,11 @@ export const NotificationDropdown = ({ onOpen }) => {
       markAsRead(id);
     }
     setIsOpen(false);
+    const taskId = extractTaskIdFromLink(item.link) || item.relatedTask?._id || item.relatedTask?.id;
+    if (taskId) {
+      dispatch(openTaskOverview(taskId));
+      return;
+    }
     if (isSafeInternalRoute(item.link)) {
       navigate(item.link);
     }
@@ -173,6 +187,12 @@ export const NotificationDropdown = ({ onOpen }) => {
   const handleLogClick = (log) => {
     if (log.source === "notification" && !log.isRead && log.id?.startsWith("notif-")) {
       markAsRead(log.id.replace("notif-", ""));
+    }
+    const taskId = extractTaskIdFromLink(log.link);
+    if (taskId) {
+      setIsOpen(false);
+      dispatch(openTaskOverview(taskId));
+      return;
     }
     if (isSafeInternalRoute(log.link)) {
       setIsOpen(false);

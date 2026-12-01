@@ -11,6 +11,7 @@ const taskSlice = createSlice({
     tasks: [],
     filter: "ALL",
     search: "",
+    overviewTask: null,
     loading: false,
     error: null,
   },
@@ -78,12 +79,19 @@ const taskSlice = createSlice({
         }
       }
     },
+    openTaskOverview(state, action) {
+      state.overviewTask = action.payload || null;
+    },
+    closeTaskOverview(state) {
+      state.overviewTask = null;
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(logout, () => ({
       tasks: [],
       filter: "ALL",
       search: "",
+      overviewTask: null,
       loading: false,
       error: null,
     }));
@@ -100,6 +108,8 @@ export const {
   setTaskFilter,
   setTaskSearch,
   toggleSubtask,
+  openTaskOverview,
+  closeTaskOverview,
 } = taskSlice.actions;
 
 export default taskSlice.reducer;

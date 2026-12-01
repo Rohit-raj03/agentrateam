@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
-import { Flag, CheckCircle2, Clock, Zap, Calendar, Target } from "lucide-react";
+import { Flag, CheckCircle2, Clock, Zap } from "lucide-react";
 import { Card } from "../../../shared/components/ui/Card.jsx";
+import { formatDateForInput } from "../../../shared/utils/formatDate.js";
 
 /**
  * Feature Component: TimelineSummaryCards
@@ -26,15 +27,19 @@ export const TimelineSummaryCards = ({ tasks = [], projects = [] }) => {
         ? Math.round((completedTasksCount / totalTasksCount) * 100)
         : 0;
 
-    // 3. Upcoming Milestones / Deadlines in next 7 days
+    // 3. Upcoming Milestones / Deadlines in next 7 days (inclusive of today)
     const now = new Date();
-    const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const todayStr = formatDateForInput(now);
+    const in7DaysStr = formatDateForInput(
+      new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+    );
     const upcomingCount = tasks.filter((t) => {
       if (!t.dueDate) return false;
-      const d = new Date(t.dueDate);
+      const dueStr = formatDateForInput(t.dueDate);
+      if (!dueStr) return false;
       const st = (t.status || "").toUpperCase();
       const notDone = st !== "COMPLETED" && st !== "DONE";
-      return notDone && d >= now && d <= in7Days;
+      return notDone && dueStr >= todayStr && dueStr <= in7DaysStr;
     }).length;
 
     // 4. In Progress / In Review tasks

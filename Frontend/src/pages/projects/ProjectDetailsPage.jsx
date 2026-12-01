@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -7,6 +7,8 @@ import {
   Edit3,
   ChevronRight,
   Trash2,
+  Loader2,
+  ShieldAlert,
 } from "lucide-react";
 
 import { Badge } from "../../shared/components/ui/Badge.jsx";
@@ -22,6 +24,8 @@ import { TaskDetails } from "../../features/tasks/components/TaskDetails.jsx";
 import { useProjects } from "../../features/projects/hooks/useProjects.js";
 import { useTasks } from "../../features/tasks/hooks/useTasks.js";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
+import { projectService } from "../../features/projects/services/project.service.js";
+import { taskService } from "../../features/tasks/services/task.service.js";
 
 import { formatDate } from "../../shared/utils/formatDate.js";
 import { ROUTES } from "../../shared/constants/routes.js";
@@ -36,6 +40,7 @@ export const ProjectDetailsPage = () => {
   const navigate = useNavigate();
 
   const {
+    loading: projectsLoading,
     getProjectById,
     getProjectTasks,
     tagMemberToProject,
@@ -51,9 +56,55 @@ export const ProjectDetailsPage = () => {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeletingProject, setIsDeletingProject] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
+  const [fallbackProject, setFallbackProject] = useState(null);
+  const [fallbackTasks, setFallbackTasks] = useState([]);
+  const [isFetchingProject, setIsFetchingProject] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
 
-  const project = getProjectById(id);
-  const projectTasks = getProjectTasks(id);
+  const storeProject = getProjectById(id);
+  const storeProjectTasks = getProjectTasks(id);
+
+  const loadRemoteProject = useCallback(async () => {
+    if (!id) return;
+    setIsFetchingProject(true);
+    setFetchError(null);
+    try {
+      const [projRes, tasksRes] = await Promise.all([
+        projectService.getProjectById(id),
+        taskService.getProjectTasks(id).catch(() => null),
+      ]);
+      const fetchedProj = projRes?.project || projRes?.data || null;
+      const fetchedTasks = tasksRes?.tasks || tasksRes?.data || [];
+      setFallbackProject(fetchedProj);
+      setFallbackTasks(Array.isArray(fetchedTasks) ? fetchedTasks : []);
+    } catch (err) {
+      const status = err?.response?.status;
+      setFallbackProject(null);
+      setFallbackTasks([]);
+      setFetchError({
+        status,
+        message:
+          err?.response?.data?.message ||
+          err?.message ||
+          "Could not load project.",
+      });
+    } finally {
+      setIsFetchingProject(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    if (storeProject) {
+      setFallbackProject(null);
+      setFallbackTasks([]);
+      setFetchError(null);
+      return;
+    }
+    loadRemoteProject();
+  }, [id, storeProject, loadRemoteProject]);
+
+  const project = storeProject || fallbackProject;
+  const projectTasks = storeProject ? storeProjectTasks : fallbackTasks;
 
   const { user: currentUser } = useAuth();
   const currentUserId = (currentUser?._id || currentUser?.id)?.toString();
@@ -116,15 +167,29 @@ export const ProjectDetailsPage = () => {
   const canDeleteProject = isProjectOwner;
   const canAddTask = isAuthorizedMember && !isProjectViewer;
 
+  if (!project && (projectsLoading || isFetchingProject)) {
+    return (
+      <div className="max-w-4xl mx-auto py-24 text-center space-y-3">
+        <Loader2 size={28} className="animate-spin text-primary mx-auto" />
+        <p className="text-xs font-medium text-slate-400">Loading project workspace...</p>
+      </div>
+    );
+  }
+
   if (!project) {
+    const isForbidden = fetchError?.status === 403;
     return (
       <div className="max-w-4xl mx-auto py-16 text-center space-y-4">
         <div className="w-16 h-16 rounded-3xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
-          <FolderKanban size={32} />
+          {isForbidden ? <ShieldAlert size={32} /> : <FolderKanban size={32} />}
         </div>
-        <h2 className="text-xl font-bold text-slate-800">Project Not Found</h2>
+        <h2 className="text-xl font-bold text-slate-800">
+          {isForbidden ? "Access Restricted" : "Project Not Found"}
+        </h2>
         <p className="text-xs text-slate-400 max-w-sm mx-auto">
-          The requested project "{id}" could not be located or has been archived.
+          {isForbidden
+            ? fetchError?.message || "You do not have permission to view this project."
+            : `The requested project "${id}" could not be located or has been archived.`}
         </p>
         <Link
           to={ROUTES.PROJECTS}
@@ -137,24 +202,32 @@ export const ProjectDetailsPage = () => {
     );
   }
 
+  const projectId = project.id || project._id;
+
   const handleCreateTask = async (taskData) => {
-    await addTask({
+    const created = await addTask({
       ...taskData,
-      projectId: project.id || project._id,
+      projectId,
       projectName: project.name,
     });
+    if (!storeProject && created) {
+      setFallbackTasks((prev) => [created, ...prev]);
+    }
     setIsCreateTaskOpen(false);
   };
 
   const handleEditProject = async (data) => {
-    await updateProject(project.id, data);
+    const updated = await updateProject(projectId, data);
+    if (!storeProject && updated) {
+      setFallbackProject((prev) => ({ ...(prev || {}), ...updated }));
+    }
     setIsEditProjectOpen(false);
   };
 
   const handleConfirmDeleteProject = async (reason) => {
     setIsDeletingProject(true);
     try {
-      await deleteProject(project.id, reason);
+      await deleteProject(projectId, reason);
       setIsDeleteModalOpen(false);
       navigate(ROUTES.PROJECTS);
     } catch (err) {
@@ -317,23 +390,21 @@ export const ProjectDetailsPage = () => {
       <div className="p-6 md:p-8 bg-white rounded-3xl border border-slate-100/90 shadow-sm">
         <ProjectMembers
           members={project.members || []}
-          projectId={project.id || project._id}
+          projectId={projectId}
           canManage={canManageProject}
-          onTagMember={(member, projectRole, role, tags) =>
-            tagMemberToProject(
-              project.id || project._id,
-              member,
-              projectRole,
-              role,
-              tags
-            )
-          }
-          onUntagMember={(memberId) =>
-            untagMemberFromProject(project.id, memberId)
-          }
-          onUpdateMemberRole={(memberId, role, projectRole, tags) =>
-            updateMemberRole(project.id, memberId, role, projectRole, tags)
-          }
+          onTagMember={async (member, projectRole, role, tags) => {
+            await tagMemberToProject(projectId, member, projectRole, role, tags);
+            if (!storeProject) loadRemoteProject();
+          }}
+          onUntagMember={async (memberId) => {
+            const removed = await untagMemberFromProject(projectId, memberId);
+            if (removed && !storeProject) loadRemoteProject();
+            return removed;
+          }}
+          onUpdateMemberRole={async (memberId, role, projectRole, tags) => {
+            await updateMemberRole(projectId, memberId, role, projectRole, tags);
+            if (!storeProject) loadRemoteProject();
+          }}
         />
       </div>
 
@@ -353,7 +424,7 @@ export const ProjectDetailsPage = () => {
         onClose={() => setIsCreateTaskOpen(false)}
         onSubmit={handleCreateTask}
         initialData={{
-          projectId: project.id,
+          projectId,
           projectName: project.name,
         }}
       />
@@ -377,8 +448,24 @@ export const ProjectDetailsPage = () => {
         <TaskDetails
           task={selectedTask}
           taskId={selectedTask?.id || selectedTask?._id}
-          onUpdate={(updated) => setSelectedTask(updated)}
-          onDelete={() => setSelectedTask(null)}
+          onUpdate={(updated) => {
+            setSelectedTask(updated);
+            if (!storeProject && updated) {
+              const updatedId = updated.id || updated._id;
+              setFallbackTasks((prev) =>
+                prev.map((t) => ((t.id || t._id) === updatedId ? { ...t, ...updated } : t))
+              );
+            }
+          }}
+          onDelete={(deletedId) => {
+            if (!storeProject) {
+              const targetId = deletedId || selectedTask?.id || selectedTask?._id;
+              setFallbackTasks((prev) =>
+                prev.filter((t) => (t.id || t._id) !== targetId)
+              );
+            }
+            setSelectedTask(null);
+          }}
           onClose={() => setSelectedTask(null)}
         />
       </Modal>
