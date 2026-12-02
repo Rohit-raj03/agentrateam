@@ -113,13 +113,13 @@ export const buildTaskVelocityBuckets = (tasks = []) => {
 };
 
 /**
- * Resolve accessible projects and task visibility scope for a given user.
- * Admins see all projects and tasks. Managers and members only see projects
- * they own, manage, or belong to, plus their own individual tasks.
+ * Resolve accessible projects and task visibility scope for Admin/Manager monitoring endpoints.
+ * Inside the Admin/Manager Panel, both Admins and Managers view all organization
+ * projects, tasks, analytics, overdue items, and task logs regardless of direct assignment.
  */
 export const resolveAccessibleScope = async (user) => {
   const userId = user?._id || user?.id;
-  if (!user || user.role === "admin") {
+  if (!user || user.role === "admin" || user.role === "manager") {
     return {
       isAdmin: true,
       projectQuery: {},
@@ -537,7 +537,7 @@ export const buildManagerDashboardData = async (user) => {
       .sort({ createdAt: -1 })
       .limit(6)
       .lean(),
-    Invitation.find(scope.isAdmin ? {} : { role: { $ne: "admin" } })
+    Invitation.find(user?.role === "admin" ? {} : { role: { $ne: "admin" } })
       .select("status")
       .lean(),
   ]);

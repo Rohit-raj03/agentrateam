@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+import Invitation from "../models/invitation.model.js";
 import invitationService from "../services/invitation.service.js";
 import { getRefreshTokenCookieOptions } from "../utils/generateToken.js";
 import { formatAuthResponse as buildAuthResponse } from "../utils/authResponse.util.js";
@@ -10,30 +12,77 @@ const formatAuthResponse = (user, accessToken, refreshToken) =>
     "Account accepted and activated successfully"
   );
 
-const isAdminUser = (req) => !req?.user?.role || req.user.role === "admin";
+const isManagerUser = (req) => req?.user?.role === "manager";
+const isAdminOrManager = (req) =>
+  !req?.user?.role || req.user.role === "admin" || isManagerUser(req);
+
+const assertManagerMemberInvitationAccess = async (req, res, id) => {
+  if (!isAdminOrManager(req)) {
+    res.status(403).json({
+      success: false,
+      message: "Only administrators or managers can manage invitations.",
+    });
+    return false;
+  }
+
+  if (isManagerUser(req)) {
+    if (!id || !mongoose.isValidObjectId(id)) {
+      res.status(400).json({
+        success: false,
+        message: "Valid invitation ID is required",
+      });
+      return false;
+    }
+    const existing = await Invitation.findById(id);
+    if (!existing) {
+      res.status(404).json({
+        success: false,
+        message: "Invitation not found",
+      });
+      return false;
+    }
+    if (String(existing.role || "member").toLowerCase() !== "member") {
+      res.status(403).json({
+        success: false,
+        message: "Managers can only manage invitations for Member accounts.",
+      });
+      return false;
+    }
+  }
+
+  return true;
+};
 
 /**
  * @desc    Create and send employee invitation
  * @route   POST /api/invitations
- * @access  Private (Admin only)
+ * @access  Private (Admin & Manager for member role)
  */
 export const createInvitation = async (req, res) => {
   try {
-    if (!isAdminUser(req)) {
+    if (!isAdminOrManager(req)) {
       return res.status(403).json({
         success: false,
-        message: "Only administrators can create and send employee invitations.",
+        message: "Only administrators or managers can create and send employee invitations.",
       });
     }
 
     const { name, email, role, jobTitle, department, jobProfile, phoneNumber, location } =
       req.body || {};
 
+    const requestedRole = String(role || "member").toLowerCase().trim();
+    if (isManagerUser(req) && requestedRole !== "member") {
+      return res.status(403).json({
+        success: false,
+        message: "Managers can only invite Member accounts.",
+      });
+    }
+
     const { invitation } = await invitationService.createInvitation({
       adminUser: req.user,
       name,
       email,
-      role,
+      role: isManagerUser(req) ? "member" : role,
       jobTitle,
       department,
       jobProfile,
@@ -97,14 +146,11 @@ export const getInvitations = async (req, res) => {
  */
 export const resendInvitation = async (req, res) => {
   try {
-    if (!isAdminUser(req)) {
-      return res.status(403).json({
-        success: false,
-        message: "Only administrators can resend invitations.",
-      });
+    const { id } = req.params;
+    if (!(await assertManagerMemberInvitationAccess(req, res, id))) {
+      return;
     }
 
-    const { id } = req.params;
     const { invitation } = await invitationService.resendInvitation({
       id,
       adminUser: req.user,
@@ -132,14 +178,11 @@ export const resendInvitation = async (req, res) => {
  */
 export const revokeInvitation = async (req, res) => {
   try {
-    if (!isAdminUser(req)) {
-      return res.status(403).json({
-        success: false,
-        message: "Only administrators can revoke invitations.",
-      });
+    const { id } = req.params;
+    if (!(await assertManagerMemberInvitationAccess(req, res, id))) {
+      return;
     }
 
-    const { id } = req.params;
     const invitation = await invitationService.revokeInvitation({ id });
 
     return res.status(200).json({
@@ -163,14 +206,11 @@ export const revokeInvitation = async (req, res) => {
  */
 export const updateInvitationStatus = async (req, res) => {
   try {
-    if (!isAdminUser(req)) {
-      return res.status(403).json({
-        success: false,
-        message: "Only administrators can modify invitation status.",
-      });
+    const { id } = req.params;
+    if (!(await assertManagerMemberInvitationAccess(req, res, id))) {
+      return;
     }
 
-    const { id } = req.params;
     const { status } = req.body;
     const invitation = await invitationService.updateInvitationStatus({
       id,

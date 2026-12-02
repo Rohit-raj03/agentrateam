@@ -71,7 +71,7 @@ export const AdminUserTable = ({
                             {user.name}
                           </p>
                           <p className="text-[11px] text-slate-400 mt-0.5">
-                            @{user.username}
+                            @{user.username || user.displayUsername || (user.email ? user.email.split('@')[0] : 'user')}
                           </p>
                         </div>
                       </div>

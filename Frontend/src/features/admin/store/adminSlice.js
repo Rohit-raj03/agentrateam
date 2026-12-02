@@ -52,6 +52,17 @@ const adminSlice = createSlice({
     setAdminTasks(state, action) {
       state.adminTasks = Array.isArray(action.payload) ? action.payload : [];
     },
+    updateAdminTask(state, action) {
+      const updated = action.payload;
+      const targetId = updated?.id || updated?._id;
+      if (!targetId) return;
+      const idx = state.adminTasks.findIndex(
+        (t) => (t.id || t._id) === targetId
+      );
+      if (idx !== -1) {
+        state.adminTasks[idx] = { ...state.adminTasks[idx], ...updated };
+      }
+    },
     setStats(state, action) {
       state.stats = action.payload;
     },
@@ -136,6 +147,7 @@ export const {
   setUsers,
   setAdminProjects,
   setAdminTasks,
+  updateAdminTask,
   setStats,
   setAdminOverview,
   setManagerDashboard,

@@ -26,6 +26,11 @@ export const adminService = {
     return res;
   },
 
+  updateAdminTask: async (taskId, data) => {
+    const res = await apiClient.patch(`/admin/tasks/${taskId}`, data);
+    return res;
+  },
+
   getPermissions: async () => {
     const res = await apiClient.get('/admin/permissions');
     return res;

@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import UserModel from "../models/user.model.js";
 import Invitation from "../models/invitation.model.js";
 import AuditLogModel from "../models/auditLog.model.js";
+import TaskModel from "../models/task.model.js";
+import ProjectModel from "../models/project.model.js";
 import { sendEmail } from "../services/email.service.js";
 import { createInvitation } from "../services/invitation.service.js";
 import {
@@ -14,6 +16,7 @@ import {
   getScopedEmployeeWorkOverview,
   getScopedOverdueTasks,
   getScopedTaskLogs,
+  recordTaskActivityLog,
   updateRolePermissionMatrix,
 } from "../services/adminMonitoring.service.js";
 import {
@@ -1178,5 +1181,127 @@ export const updatePermissionsMatrix = async (req, res) => {
     });
   }
 };
+
+/**
+ * @desc    Update task fields (status, priority, schedule, details) from Admin/Manager Console
+ * @route   PATCH /api/admin/tasks/:taskId
+ * @access  Private / Admin or Manager
+ */
+export const updateAdminPanelTask = async (req, res) => {
+  try {
+    if (!isAdminRequester(req) && !isManagerRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Admin or Manager role required.",
+      });
+    }
+
+    const { taskId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(taskId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid task ID format",
+      });
+    }
+
+    const task = await TaskModel.findById(taskId);
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        message: "Task not found",
+      });
+    }
+
+    const previousStatus = task.status;
+    const previousPriority = task.priority;
+
+    if (req.body.title !== undefined) {
+      if (typeof req.body.title !== "string" || req.body.title.trim().length < 3) {
+        return res.status(400).json({
+          success: false,
+          message: "Task title must be at least 3 characters.",
+        });
+      }
+      task.title = req.body.title.trim();
+    }
+
+    const editableFields = [
+      "description",
+      "status",
+      "priority",
+      "startDate",
+      "dueDate",
+      "estimatedTime",
+      "tags",
+    ];
+    editableFields.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        task[field] = req.body[field];
+      }
+    });
+
+    if (task.startDate && task.dueDate) {
+      const s = new Date(task.startDate);
+      const d = new Date(task.dueDate);
+      if (!Number.isNaN(s.getTime()) && !Number.isNaN(d.getTime()) && d < s) {
+        return res.status(400).json({
+          success: false,
+          message: "Due date cannot be before start date.",
+        });
+      }
+    }
+
+    await task.save();
+
+    const populated = await TaskModel.findById(task._id)
+      .populate("project", "name key color status manager owner members")
+      .populate("creator", "name email avatar username jobTitle")
+      .populate("assignees", "name email avatar username jobTitle role");
+
+    const projectDoc =
+      populated?.project && typeof populated.project === "object"
+        ? populated.project
+        : task.project
+        ? await ProjectModel.findById(task.project).select("name")
+        : null;
+
+    const changeParts = [];
+    let action = "TASK_UPDATED";
+    if (req.body.status !== undefined && task.status !== previousStatus) {
+      action = "TASK_STATUS_CHANGED";
+      changeParts.push(`Status: ${previousStatus} -> ${task.status}`);
+    }
+    if (req.body.priority !== undefined && task.priority !== previousPriority) {
+      if (action === "TASK_UPDATED") action = "TASK_PRIORITY_CHANGED";
+      changeParts.push(`Priority: ${previousPriority} -> ${task.priority}`);
+    }
+
+    await recordTaskActivityLog({
+      action,
+      task: populated || task,
+      project: projectDoc,
+      previousStatus,
+      newStatus: task.status,
+      previousPriority,
+      newPriority: task.priority,
+      details: changeParts.join(" • ") || "Task updated from console",
+      user: req.user,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Task updated successfully",
+      task: populated || task,
+      data: populated || task,
+    });
+  } catch (error) {
+    console.error("updateAdminPanelTask error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Server error updating task",
+    });
+  }
+};
+
 
 

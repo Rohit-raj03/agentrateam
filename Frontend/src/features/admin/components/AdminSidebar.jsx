@@ -63,7 +63,10 @@ const ADMIN_NAV_GROUPS = [
 const MANAGER_NAV_GROUPS = [
   {
     title: "Dashboard",
-    items: [{ id: "overview", label: "Dashboard", icon: LayoutDashboard }],
+    items: [
+      { id: "overview", label: "Dashboard", icon: LayoutDashboard },
+      { id: "analytics", label: "Analytics", icon: BarChart3 },
+    ],
   },
   {
     title: "Team & Access",

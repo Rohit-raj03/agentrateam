@@ -16,14 +16,14 @@ const router = express.Router();
 router.get("/verify/:token", verifyInvitationToken);
 router.post("/accept", acceptInvitation);
 
-// 2. Protected Invitation Routes (Managers can view non-admin invitations; only Admin can mutate)
+// 2. Protected Invitation Routes (Managers can view non-admin & manage member invitations)
 router.use(protect);
 router.get("/", requireManagerOrAdmin, getInvitations);
 
-// Strict Admin-only invitation actions
-router.post("/", requireAdmin, createInvitation);
-router.post("/:id/resend", requireAdmin, resendInvitation);
-router.patch("/:id/status", requireAdmin, updateInvitationStatus);
-router.delete("/:id", requireAdmin, revokeInvitation);
+// Invitation mutations (Managers are restricted strictly to 'member' invitations in controller)
+router.post("/", requireManagerOrAdmin, createInvitation);
+router.post("/:id/resend", requireManagerOrAdmin, resendInvitation);
+router.patch("/:id/status", requireManagerOrAdmin, updateInvitationStatus);
+router.delete("/:id", requireManagerOrAdmin, revokeInvitation);
 
 export default router;

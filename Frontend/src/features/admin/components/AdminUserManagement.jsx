@@ -6,6 +6,7 @@ import { AdminUserFormModal } from './AdminUserFormModal.jsx';
 import { AdminUserDetailsModal } from './AdminUserDetailsModal.jsx';
 import { AdminConfirmationModal } from './AdminConfirmationModal.jsx';
 import { DEPARTMENT_OPTIONS, getJobTitles } from '../constants/departments.js';
+import { validateUserInvitationForm } from '../utils/userFormValidation.js';
 
 const DEPARTMENTS_FILTER_LIST = [
   { value: 'All Departments', label: 'All Departments' },
@@ -139,11 +140,19 @@ export const AdminUserManagement = ({
 
   const handleSaveForm = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.email.trim() || isSubmitting) {
-      setFormError('Please enter both name and email address.');
+    if (isSubmitting) return;
+
+    const validationError = validateUserInvitationForm({
+      formData,
+      existingUsers: users,
+      editingUser,
+    });
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
+    setFormError('');
     setIsSubmitting(true);
     try {
       if (editingUser) {

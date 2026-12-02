@@ -47,8 +47,10 @@ const getTaskPermissionsForUser = (task, user, projects = []) => {
     Array.isArray(task.assignees) &&
     task.assignees.some((a) => (a?._id || a?.id || a)?.toString() === uid);
 
+  const isConsoleManager = user.role === "manager";
+
   return {
-    canEdit: !isViewer && (isProjectManager || isCreator || isAssignee),
+    canEdit: isConsoleManager || (!isViewer && (isProjectManager || isCreator || isAssignee)),
     canDelete: !isViewer && (isProjectManager || isCreator),
   };
 };

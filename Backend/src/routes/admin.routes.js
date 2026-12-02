@@ -17,6 +17,7 @@ import {
   getAuditLogs,
   getPermissionsMatrix,
   updatePermissionsMatrix,
+  updateAdminPanelTask,
 } from "../controllers/admin.controller.js";
 import {
   protect,
@@ -34,6 +35,7 @@ router.get("/stats", requireManagerOrAdmin, getAdminStats);
 router.get("/overview", requireManagerOrAdmin, getAdminOverview);
 router.get("/projects", requireManagerOrAdmin, getAdminProjects);
 router.get("/tasks", requireManagerOrAdmin, getAdminTasks);
+router.patch("/tasks/:taskId", requireManagerOrAdmin, updateAdminPanelTask);
 router.get("/manager-dashboard", requireManagerOrAdmin, getManagerDashboardStats);
 router.get("/users", requireManagerOrAdmin, getAllAdminUsers);
 router.get("/users/:id/work", requireManagerOrAdmin, getUserWorkOverview);

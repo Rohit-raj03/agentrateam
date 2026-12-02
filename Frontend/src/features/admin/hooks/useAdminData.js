@@ -4,6 +4,7 @@ import {
   setUsers,
   setAdminProjects,
   setAdminTasks,
+  updateAdminTask as updateAdminTaskAction,
   setStats,
   setAdminOverview,
   setManagerDashboard,
@@ -56,7 +57,8 @@ const normalizeUser = (u) => {
     _id: u._id || u.id,
     name: u.name || 'Anonymous User',
     email: u.email || '',
-    username: u.username || (u.email ? u.email.split('@')[0] : 'user'),
+    username: u.username || '',
+    displayUsername: u.username || (u.email ? u.email.split('@')[0] : 'user'),
     role: displayRole,
     rawRole: u.role,
     jobTitle: u.jobTitle || (displayRole === 'Admin' ? 'Administrator' : 'Contributor'),
@@ -232,7 +234,7 @@ export function useAdminData(options = {}) {
       const payload = {
         name: userData.name,
         email: userData.email,
-        username: userData.username,
+        ...(userData.username?.trim() && { username: userData.username.trim() }),
         role:
           userData.role === 'Admin'
             ? 'admin'
@@ -376,6 +378,44 @@ export function useAdminData(options = {}) {
     }
   }, [dispatch, currentUserName, addLog, showToast]);
 
+  const updateAdminTask = useCallback(async (taskOrId, maybeFields) => {
+    const isObj = taskOrId && typeof taskOrId === 'object';
+    const taskId = isObj ? (taskOrId.id || taskOrId._id) : taskOrId;
+    const fields = isObj
+      ? {
+          ...(taskOrId.title !== undefined && { title: taskOrId.title }),
+          ...(taskOrId.description !== undefined && { description: taskOrId.description }),
+          ...(taskOrId.status !== undefined && { status: taskOrId.status }),
+          ...(taskOrId.priority !== undefined && { priority: taskOrId.priority }),
+          ...(taskOrId.startDate !== undefined && { startDate: taskOrId.startDate }),
+          ...(taskOrId.dueDate !== undefined && { dueDate: taskOrId.dueDate }),
+          ...(taskOrId.estimatedTime !== undefined && { estimatedTime: taskOrId.estimatedTime }),
+          ...(taskOrId.tags !== undefined && { tags: taskOrId.tags }),
+        }
+      : (maybeFields || {});
+
+    if (!taskId) return;
+    try {
+      const res = await adminService.updateAdminTask(taskId, fields);
+      const updated = res?.task || { id: taskId, _id: taskId, ...fields };
+      dispatch(updateAdminTaskAction(updated));
+      addLog(
+        currentUserName,
+        'updated task status or details',
+        updated.title || fields.title || 'Task',
+        'Tasks'
+      );
+      showToast('Task updated successfully.');
+      fetchAdminData(true).catch(() => {});
+      return updated;
+    } catch (err) {
+      const msg =
+        err?.message || err?.response?.data?.message || 'Failed to update task';
+      showToast(msg, 'error');
+      throw err;
+    }
+  }, [dispatch, currentUserName, addLog, showToast, fetchAdminData]);
+
   const metrics = useMemo(() => {
     const summary = adminOverview?.summary;
     if (summary) {
@@ -450,6 +490,7 @@ export function useAdminData(options = {}) {
     updatePermission,
     deleteProject,
     updateTask,
+    updateAdminTask,
     deleteTask,
     addLog,
   };

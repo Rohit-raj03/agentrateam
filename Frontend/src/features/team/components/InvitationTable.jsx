@@ -18,6 +18,7 @@ export const InvitationTable = ({
   onApprove,
   actionLoadingId = null,
   readOnly = false,
+  restrictToMemberActions = false,
 }) => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -114,6 +115,9 @@ export const InvitationTable = ({
                 const isActionLoading = actionLoadingId === inv._id;
                 const isPending = inv.status === "pending";
                 const isAccepted = inv.status === "accepted";
+                const canManageRow =
+                  !restrictToMemberActions ||
+                  String(inv.role || "member").toLowerCase() === "member";
 
                 return (
                   <tr key={inv._id} className="hover:bg-slate-50/60 transition-colors">
@@ -187,6 +191,11 @@ export const InvitationTable = ({
                     {/* Actions */}
                     {!readOnly && (
                       <td className="px-5 py-3.5 text-right">
+                      {!canManageRow ? (
+                        <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-semibold">
+                          Admin Only
+                        </span>
+                      ) : (
                       <div className="flex items-center justify-end gap-1.5">
                         {/* Approve Action */}
                         {isPending && onApprove && (
@@ -240,6 +249,7 @@ export const InvitationTable = ({
                           </button>
                         )}
                       </div>
+                      )}
                     </td>
                     )}
                   </tr>

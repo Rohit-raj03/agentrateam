@@ -64,7 +64,9 @@ export const AdminUserDetailsModal = ({ user, onClose }) => {
           className="mx-auto ring-4 ring-indigo-50 shadow-xs"
         />
         <h4 className="text-base font-bold text-slate-900">{user.name}</h4>
-        <p className="text-xs text-slate-500">@{user.username}</p>
+        <p className="text-xs text-slate-500">
+          @{user.username || user.displayUsername || (user.email ? user.email.split('@')[0] : 'user')}
+        </p>
         <div className="flex items-center justify-center gap-2 pt-1">
           <Badge variant={user.role === 'Admin' ? 'danger' : 'primary'}>
             {user.role}

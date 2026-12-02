@@ -82,6 +82,50 @@ const dispatchInvitationEmail = async ({ invitation, rawToken, expiryHours }) =>
 };
 
 /**
+ * Validate explicit optional username uniqueness without restricting full names.
+ * Only called when an explicit username string was supplied.
+ */
+const assertExplicitUsernameAvailable = async ({
+  explicitUsername,
+  excludeUserId = null,
+}) => {
+  const trimmed =
+    typeof explicitUsername === "string" ? explicitUsername.trim() : "";
+  if (!trimmed) return undefined;
+
+  const query = excludeUserId
+    ? { username: trimmed, _id: { $ne: excludeUserId } }
+    : { username: trimmed };
+  const existing = await UserModel.findOne(query);
+  if (existing) {
+    const error = new Error(
+      `Username "${trimmed}" is already taken by another account. Please choose a different username.`
+    );
+    error.statusCode = 409;
+    throw error;
+  }
+  return trimmed;
+};
+
+const mapMongoDuplicateKeyError = (err) => {
+  if (err?.code === 11000) {
+    const dupField = err?.keyPattern
+      ? Object.keys(err.keyPattern)[0]
+      : err?.message?.includes("username")
+      ? "username"
+      : "email";
+    const friendly = new Error(
+      dupField === "username"
+        ? "This username is already taken by another account. Please choose a different username."
+        : "An account with this email address is already registered."
+    );
+    friendly.statusCode = 409;
+    throw friendly;
+  }
+  throw err;
+};
+
+/**
  * Admin Service: Create and dispatch an employee invitation
  */
 export const createInvitation = async ({
@@ -190,13 +234,20 @@ export const createInvitation = async ({
     ? `${crypto.randomBytes(12).toString("hex")}A1!`
     : password.trim();
 
-  // Create User with isActive: true if not already existing
+  const trimmedUsername =
+    typeof username === "string" ? username.trim() : "";
+
+  // Create User with isActive: true if not already existing (email uniquely identifies accounts; full names may repeat; username stays optional until explicitly provided)
   let user = existingUser;
   if (!user) {
-    user = await UserModel.create({
+    const validatedUsername = trimmedUsername
+      ? await assertExplicitUsernameAvailable({ explicitUsername: trimmedUsername })
+      : undefined;
+
+    const userPayload = {
       name: name.trim(),
       email: cleanEmail,
-      username: username?.trim() || cleanEmail.split("@")[0],
+      ...(validatedUsername && { username: validatedUsername }),
       password: finalPassword,
       role: normalizedRole,
       jobTitle: (jobTitle || "Team Member").trim(),
@@ -206,18 +257,33 @@ export const createInvitation = async ({
       location: (location || "Remote").trim(),
       isActive: true,
       approvalStatus: "approved",
-    });
+    };
+
+    try {
+      user = await UserModel.create(userPayload);
+    } catch (createErr) {
+      mapMongoDuplicateKeyError(createErr);
+    }
   } else {
     user.name = name.trim();
     user.role = normalizedRole;
-    if (username?.trim()) user.username = username.trim();
+    if (trimmedUsername) {
+      user.username = await assertExplicitUsernameAvailable({
+        explicitUsername: trimmedUsername,
+        excludeUserId: user._id,
+      });
+    }
     if (!isGeneratedPassword) user.password = finalPassword;
     if (jobTitle?.trim()) user.jobTitle = jobTitle.trim();
     if (department?.trim()) user.department = department.trim();
     if (effectiveProfile) user.responsibility = effectiveProfile;
     if (cleanPhoneNumber) user.phone = cleanPhoneNumber;
     if (location?.trim()) user.location = location.trim();
-    await user.save();
+    try {
+      await user.save();
+    } catch (saveErr) {
+      mapMongoDuplicateKeyError(saveErr);
+    }
   }
 
   // 5. Generate cryptographically secure token & hash

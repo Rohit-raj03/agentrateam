@@ -35,9 +35,11 @@ import { useInvitations } from "../../features/team/hooks/useInvitations.js";
 import { InvitationTable } from "../../features/team/components/InvitationTable.jsx";
 import { AdminUserFormModal } from "../../features/admin/components/AdminUserFormModal.jsx";
 import { DEFAULT_INVITE_FORM_DATA } from "../../features/admin/constants/departments.js";
+import { validateUserInvitationForm } from "../../features/admin/utils/userFormValidation.js";
 
 const MANAGER_ALLOWED_TABS = new Set([
   "overview",
+  "analytics",
   "users",
   "invitations",
   "projects",
@@ -75,7 +77,7 @@ export const AdminDashboardPage = () => {
     removeUser,
     updatePermission,
     deleteProject,
-    updateTask,
+    updateAdminTask,
     deleteTask,
     addLog,
     refetch: refetchAdminData,
@@ -103,14 +105,24 @@ export const AdminDashboardPage = () => {
 
   const handleInviteSubmit = async (e) => {
     e.preventDefault();
-    if (!inviteFormData.name?.trim() || !inviteFormData.email?.trim() || isInviteSubmitting) {
-      setInviteFormError("Please enter both name and email address.");
+    if (isInviteSubmitting) return;
+
+    const validationError = validateUserInvitationForm({
+      formData: inviteFormData,
+      existingUsers: users,
+      existingInvitations: invitations,
+    });
+    if (validationError) {
+      setInviteFormError(validationError);
       return;
     }
     setInviteFormError("");
     setIsInviteSubmitting(true);
     try {
-      await inviteEmployee(inviteFormData);
+      const payload = isManager
+        ? { ...inviteFormData, role: "Member" }
+        : inviteFormData;
+      await inviteEmployee(payload);
       setIsInviteEmployeeModalOpen(false);
       setInviteFormData(DEFAULT_INVITE_FORM_DATA);
       if (typeof refetchAdminData === "function") {
@@ -456,21 +468,33 @@ export const AdminDashboardPage = () => {
                 )
               )}
 
-              {/* TAB 2: ANALYTICS (Admin Only) */}
-              {activeTab === "analytics" && !isManager && (
+              {/* TAB 2: ANALYTICS (Admin & Manager) */}
+              {activeTab === "analytics" && (
                 <div className="space-y-6 max-w-7xl mx-auto">
                   <AdminStatsOverview
                     metrics={metrics}
-                    invitationStats={adminOverview?.invitationStats}
+                    invitationStats={
+                      isManager
+                        ? managerDashboard?.invitationStats || adminOverview?.invitationStats
+                        : adminOverview?.invitationStats
+                    }
                   />
                   <AdminTaskChart
-                    chartData={adminOverview?.taskVelocityChart}
+                    chartData={
+                      isManager
+                        ? managerDashboard?.taskVelocityChart || adminOverview?.taskVelocityChart
+                        : adminOverview?.taskVelocityChart
+                    }
                     tasks={adminTasks}
                   />
                   <AdminProjectProgress
                     projects={
-                      adminOverview?.projectProgress?.length > 0
-                        ? adminOverview.projectProgress
+                      (isManager
+                        ? managerDashboard?.projectProgress
+                        : adminOverview?.projectProgress)?.length > 0
+                        ? isManager
+                          ? managerDashboard.projectProgress
+                          : adminOverview.projectProgress
                         : adminProjects
                     }
                     onProjectClick={(id) => navigate(ROUTES.PROJECT_DETAILS(id))}
@@ -502,34 +526,33 @@ export const AdminDashboardPage = () => {
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {isManager
-                          ? "Monitor employee onboarding invitations and current acceptance statuses."
+                          ? "Invite organization members, dispatch onboarding links, and manage member invitation statuses."
                           : "Dispatch secure email invitations, monitor delivery statuses, and configure roles."}
                       </p>
                     </div>
-                    {!isManager && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInviteFormData(DEFAULT_INVITE_FORM_DATA);
-                          setInviteFormError("");
-                          setIsInviteEmployeeModalOpen(true);
-                        }}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-all shadow-xs cursor-pointer self-start sm:self-auto"
-                      >
-                        <UserPlus size={15} />
-                        <span>Invite Employee</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInviteFormData(DEFAULT_INVITE_FORM_DATA);
+                        setInviteFormError("");
+                        setIsInviteEmployeeModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-all shadow-xs cursor-pointer self-start sm:self-auto"
+                    >
+                      <UserPlus size={15} />
+                      <span>{isManager ? "Invite Member" : "Invite Employee"}</span>
+                    </button>
                   </div>
 
                   <InvitationTable
                     invitations={invitations}
                     isLoading={invitationsLoading}
-                    onResend={isManager ? undefined : resendInvitation}
-                    onRevoke={isManager ? undefined : handleRevokeInvitation}
-                    onApprove={isManager ? undefined : handleApproveInvitation}
+                    onResend={resendInvitation}
+                    onRevoke={handleRevokeInvitation}
+                    onApprove={handleApproveInvitation}
                     actionLoadingId={invitationActionId}
-                    readOnly={isManager}
+                    readOnly={false}
+                    restrictToMemberActions={isManager}
                   />
                 </div>
               )}
@@ -564,7 +587,7 @@ export const AdminDashboardPage = () => {
                     projects={adminProjects}
                     currentUser={currentUser}
                     initialFilter="ALL"
-                    onUpdateTask={updateTask}
+                    onUpdateTask={updateAdminTask}
                     onDeleteTask={deleteTask}
                     onOpenCreateTask={() => setIsCreateTaskOpen(true)}
                     onOpenTaskDetails={(t) => setSelectedTaskForDetails(t)}
@@ -651,8 +674,10 @@ export const AdminDashboardPage = () => {
         onFieldChange={handleInviteFieldChange}
         onSubmit={handleInviteSubmit}
         formError={inviteFormError}
-        submitLabel="Invite Employee"
+        title={isManager ? "Invite Organization Member" : undefined}
+        submitLabel={isManager ? "Invite Member" : "Invite Employee"}
         loading={isInviteSubmitting}
+        allowRoleSelection={!isManager}
       />
     </div>
   );

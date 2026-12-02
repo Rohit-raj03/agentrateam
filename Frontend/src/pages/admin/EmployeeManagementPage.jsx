@@ -5,6 +5,7 @@ import { useInvitations } from "../../features/team/hooks/useInvitations.js";
 import { InvitationTable } from "../../features/team/components/InvitationTable.jsx";
 import { AdminUserFormModal } from "../../features/admin/components/AdminUserFormModal.jsx";
 import { DEFAULT_INVITE_FORM_DATA } from "../../features/admin/constants/departments.js";
+import { validateUserInvitationForm } from "../../features/admin/utils/userFormValidation.js";
 import { Button } from "../../shared/components/ui/Button.jsx";
 import { ROUTES } from "../../shared/constants/routes.js";
 
@@ -46,8 +47,14 @@ export const EmployeeManagementPage = () => {
 
   const handleCreateInvite = async (e) => {
     e.preventDefault();
-    if (!inviteFormData.name?.trim() || !inviteFormData.email?.trim() || isSubmitting) {
-      setInviteFormError("Please enter both name and email address.");
+    if (isSubmitting) return;
+
+    const validationError = validateUserInvitationForm({
+      formData: inviteFormData,
+      existingInvitations: invitations,
+    });
+    if (validationError) {
+      setInviteFormError(validationError);
       return;
     }
     setInviteFormError("");

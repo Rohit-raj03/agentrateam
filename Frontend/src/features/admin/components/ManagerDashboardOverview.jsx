@@ -14,6 +14,7 @@ import {
   Briefcase,
   ChevronRight,
   Mail,
+  BarChart3,
 } from "lucide-react";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
 import { Badge } from "../../../shared/components/ui/Badge.jsx";
@@ -111,6 +112,25 @@ export const ManagerDashboardOverview = ({
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+            Manager Overview
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Organization-wide projects, employee workload, deadlines, and task throughput
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onSelectTab?.("analytics")}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border border-slate-200 hover:border-indigo-200 hover:text-primary text-xs font-bold text-slate-700 shadow-xs transition-all cursor-pointer self-start sm:self-auto"
+        >
+          <BarChart3 size={15} className="text-primary" />
+          <span>View Analytics</span>
+        </button>
+      </div>
+
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {kpiCards.map((card) => {
@@ -164,7 +184,7 @@ export const ManagerDashboardOverview = ({
                 <span>Employee Workload</span>
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Active, completed, and overdue allocation across permitted tasks
+                Active, completed, and overdue allocation across organization tasks
               </p>
             </div>
             <button
