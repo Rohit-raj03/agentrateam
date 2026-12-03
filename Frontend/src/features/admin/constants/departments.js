@@ -85,7 +85,4 @@ export const DEFAULT_INVITE_FORM_DATA = {
   role: "Member",
   department: "engineering",
   jobTitle: "Frontend Developer",
-  phoneNumber: "",
-  phone: "",
-  location: "Remote",
 };

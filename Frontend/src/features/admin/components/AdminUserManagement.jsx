@@ -24,8 +24,6 @@ const DEFAULT_FORM_DATA = {
   department: 'engineering',
   jobTitle: 'Frontend Developer',
   responsibility: '',
-  phone: '',
-  location: 'Remote',
 };
 
 /**

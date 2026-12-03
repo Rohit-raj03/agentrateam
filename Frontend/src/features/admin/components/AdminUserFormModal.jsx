@@ -213,33 +213,35 @@ export const AdminUserFormModal = ({
             </div>
           </div>
 
-          {/* Row 4: Phone & Location */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="font-bold text-slate-700">Phone Number</label>
-              <input
-                type="tel"
-                placeholder="e.g. +1 555 234 5678"
-                value={formData.phone ?? formData.phoneNumber ?? ""}
-                onChange={(e) => {
-                  onFieldChange("phone", e.target.value);
-                  onFieldChange("phoneNumber", e.target.value);
-                }}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
+          {/* Row 4: Phone & Location (Edit User Information only) */}
+          {editingUser && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Phone Number</label>
+                <input
+                  type="tel"
+                  placeholder="e.g. +1 555 234 5678"
+                  value={formData.phone ?? formData.phoneNumber ?? ""}
+                  onChange={(e) => {
+                    onFieldChange("phone", e.target.value);
+                    onFieldChange("phoneNumber", e.target.value);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
 
-            <div className="space-y-1">
-              <label className="font-bold text-slate-700">Location</label>
-              <input
-                type="text"
-                placeholder="e.g. Remote, Bengaluru, New York"
-                value={formData.location ?? ""}
-                onChange={(e) => onFieldChange("location", e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Location</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Remote, Bengaluru, New York"
+                  value={formData.location ?? ""}
+                  onChange={(e) => onFieldChange("location", e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
             <button
