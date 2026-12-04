@@ -183,6 +183,10 @@ const taskSchema = new mongoose.Schema(
     dueDate: {
       type: Date,
     },
+    completedAt: {
+      type: Date,
+      default: null,
+    },
     estimatedTime: {
       type: String,
       default: "8h",
@@ -316,6 +320,17 @@ taskSchema.set("toJSON", {
     }
     return ret;
   },
+});
+
+taskSchema.pre("save", function (next) {
+  const upper = String(this.status || "").trim().toUpperCase();
+  const isDone = upper === "COMPLETED" || upper === "DONE";
+  if (isDone && !this.completedAt) {
+    this.completedAt = new Date();
+  } else if (!isDone && this.completedAt) {
+    this.completedAt = null;
+  }
+  next();
 });
 
 taskSchema.index({ creator: 1 });

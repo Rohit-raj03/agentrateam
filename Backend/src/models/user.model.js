@@ -122,6 +122,23 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
 
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
+
+    notificationPreferences: {
+      assignedTasks: { type: Boolean, default: true },
+      weeklyDigest: { type: Boolean, default: true },
+      directMessages: { type: Boolean, default: true },
+      projectMilestones: { type: Boolean, default: false },
+    },
+
+    mutedConversations: {
+      type: [String],
+      default: [],
+    },
+
     isActive: {
       type: Boolean,
       default: true,
@@ -177,6 +194,9 @@ userSchema.pre("save", async function (next) {
     return next();
   }
 
+  if (!this.isNew) {
+    this.passwordChangedAt = new Date();
+  }
   this.password = await bcrypt.hash(this.password, 12);
   next();
 });

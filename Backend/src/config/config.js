@@ -1,7 +1,7 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-const config = {
+export const config = {
   PORT: Number(process.env.PORT) || 5050,
   NODE_ENV: process.env.NODE_ENV || "development",
   MONGO_URI: process.env.MONGO_URI,
