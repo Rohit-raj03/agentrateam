@@ -1,124 +1,122 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { FolderGrid } from "../../features/files/components/FolderGrid.jsx";
 import { RecentFilesTable } from "../../features/files/components/RecentFilesTable.jsx";
 import { FileStorageOverview } from "../../features/files/components/FileStorageOverview.jsx";
 import { Upload, Plus, FolderPlus } from "lucide-react";
 import { Button } from "../../shared/components/ui/Button.jsx";
 import { Modal } from "../../shared/components/ui/Modal.jsx";
-import { useAuth } from "../../features/auth/hooks/useAuth.js";
-import { taskService } from "../../features/tasks/services/task.service.js";
-import { formatDate } from "../../shared/utils/formatDate.js";
+import { fileService } from "../../features/files/services/file.service.js";
 import { showToast } from "../../shared/utils/toast.js";
 
 /**
- * Presentation Layer: FilesPage (Screen 4 from Figma)
+ * Presentation Layer: FilesPage
  * Layer: pages/files/
- * Responsibility: Assembles the Project Storage, folders grid, recent uploaded files table, storage quota manager,
- * and live interactive file uploading and category filtering.
+ * Responsibility: Server-synced workspace folders, file repository, storage quota usage, and live cloud uploads.
  */
 export const FilesPage = () => {
-  const { user: currentUser } = useAuth();
   const headerFileInputRef = useRef(null);
 
   const [selectedFolder, setSelectedFolder] = useState(null);
-  const [customFolders, setCustomFolders] = useState([]);
-  const [uploadedFiles, setUploadedFiles] = useState([]);
+  const [folders, setFolders] = useState([]);
+  const [files, setFiles] = useState([]);
+  const [storage, setStorage] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
-  // New folder modal state
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
 
-  const handleUploadFiles = async (files) => {
-    if (!files || files.length === 0) return;
-    const fileList = Array.from(files);
+  const fetchFilesData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const res = await fileService.getFiles();
+      setFolders(Array.isArray(res?.folders) ? res.folders : []);
+      setFiles(Array.isArray(res?.files) ? res.files : []);
+      setStorage(res?.storage || null);
+    } catch (err) {
+      showToast.error(err, "Could not load workspace files from server.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchFilesData();
+  }, [fetchFilesData]);
+
+  const handleUploadFiles = async (selectedFiles) => {
+    if (!selectedFiles || selectedFiles.length === 0) return;
+    const fileList = Array.from(selectedFiles);
 
     setIsUploading(true);
     setUploadProgress(0);
 
     const formData = new FormData();
     fileList.forEach((file) => formData.append("files", file));
+    if (selectedFolder) {
+      formData.append("folder", selectedFolder);
+    }
 
     try {
-      const res = await taskService.uploadAttachments(formData, {
+      const res = await fileService.uploadFiles(formData, {
         onUploadProgress: (progressEvent) => {
           if (progressEvent.total) {
-            const pct = Math.round(
-              (progressEvent.loaded * 100) / progressEvent.total,
+            setUploadProgress(
+              Math.round((progressEvent.loaded * 100) / progressEvent.total)
             );
-            setUploadProgress(pct);
           }
         },
       });
-
-      const uploadedList = (
-        Array.isArray(res?.data)
-          ? res.data
-          : Array.isArray(res?.attachments)
-            ? res.attachments
-            : Array.isArray(res)
-              ? res
-              : [res]
-      ).filter(Boolean);
-
-      const itemsToAdd = (
-        uploadedList.length > 0 ? uploadedList : fileList
-      ).map((f, i) => ({
-        id: f._id || f.id || f.fileId || `direct-up-${Date.now()}-${i}`,
-        name: f.name || f.originalName || fileList[i]?.name || "Uploaded File",
-        type: f.type || f.mimeType || fileList[i]?.type || "Attachment",
-        size: f.size
-          ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
-          : `${(fileList[i]?.size ? fileList[i].size / (1024 * 1024) : 1.2).toFixed(1)} MB`,
-        date: formatDate(new Date()),
-        author: currentUser?.name || "You",
-        url: f.url || "#",
-        taskName: "Workspace Asset",
-        folder: selectedFolder || "General",
-      }));
-
-      setUploadedFiles((prev) => [...itemsToAdd, ...prev]);
+      const uploadedCount = res?.files?.length || fileList.length;
       showToast.success(
-        `Uploaded ${itemsToAdd.length} file${itemsToAdd.length === 1 ? "" : "s"} successfully!`,
+        `Uploaded ${uploadedCount} file${uploadedCount === 1 ? "" : "s"} successfully!`
       );
+      await fetchFilesData();
     } catch (err) {
-      showToast.error(
-        err?.message ||
-          err?.response?.data?.message ||
-          "Could not upload file(s). Please try again.",
-      );
+      showToast.error(err, "Could not upload file(s). Please try again.");
     } finally {
       setIsUploading(false);
       setUploadProgress(0);
     }
   };
 
-  const handleCreateFolder = (e) => {
+  const handleCreateFolder = async (e) => {
     e.preventDefault();
     const trimmed = newFolderName.trim();
-    if (!trimmed) {
+    if (!trimmed || isCreatingFolder) {
       showToast.error("Please enter a folder name.");
       return;
     }
 
-    const newFolder = {
-      id: `custom-folder-${Date.now()}`,
-      name: trimmed,
-      filesCount: 0,
-      size: "0 MB",
-    };
+    setIsCreatingFolder(true);
+    try {
+      await fileService.createFolder(trimmed);
+      setSelectedFolder(trimmed);
+      setNewFolderName("");
+      setIsNewFolderOpen(false);
+      showToast.success(`Folder "${trimmed}" saved!`);
+      await fetchFilesData();
+    } catch (err) {
+      showToast.error(err, "Failed to create folder.");
+    } finally {
+      setIsCreatingFolder(false);
+    }
+  };
 
-    setCustomFolders((prev) => [...prev, newFolder]);
-    setSelectedFolder(trimmed);
-    setNewFolderName("");
-    setIsNewFolderOpen(false);
-    showToast.success(`Folder "${trimmed}" created!`);
+  const handleDeleteFile = async (fileId) => {
+    try {
+      await fileService.deleteFile(fileId);
+      showToast.success("File deleted.");
+      await fetchFilesData();
+    } catch (err) {
+      showToast.error(err, "Failed to delete file.");
+    }
   };
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Hidden file input for header button */}
       <input
         type="file"
         ref={headerFileInputRef}
@@ -130,17 +128,16 @@ export const FilesPage = () => {
           }
         }}
         className="hidden"
-        accept="image/*,.pdf,.doc,.docx,.txt,.zip,.fig,.mp4,.json,.js,.jsx,.ts,.tsx"
+        accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
       />
 
-      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Project Files & Assets
+            Project Files &amp; Assets
           </h2>
           <p className="text-xs text-slate-500 mt-0.5 font-medium">
-            Manage deliverables, design assets, and documentation across teams
+            Manage deliverables, design assets, and documentation synced with the server
           </p>
         </div>
 
@@ -167,20 +164,21 @@ export const FilesPage = () => {
         </div>
       </div>
 
-      {/* 1. Folders Grid with Selection / Filtering */}
       <FolderGrid
         selectedFolder={selectedFolder}
         onSelectFolder={setSelectedFolder}
-        customFolders={customFolders}
+        folders={folders}
+        isLoading={isLoading}
       />
 
-      {/* 2. Main Content Grid (Recent Files + Storage Quota Overview) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <RecentFilesTable
+            files={files}
             selectedFolder={selectedFolder}
             onClearFilter={() => setSelectedFolder(null)}
-            additionalFiles={uploadedFiles}
+            onDeleteFile={handleDeleteFile}
+            isLoading={isLoading}
           />
         </div>
         <div>
@@ -188,12 +186,11 @@ export const FilesPage = () => {
             onUploadFiles={handleUploadFiles}
             isUploading={isUploading}
             uploadProgress={uploadProgress}
-            totalFilesCount={uploadedFiles.length}
+            storage={storage}
           />
         </div>
       </div>
 
-      {/* New Folder Modal */}
       <Modal
         isOpen={isNewFolderOpen}
         onClose={() => setIsNewFolderOpen(false)}
@@ -234,8 +231,8 @@ export const FilesPage = () => {
             >
               Cancel
             </Button>
-            <Button type="submit" className="text-xs">
-              Create Folder
+            <Button type="submit" disabled={isCreatingFolder} className="text-xs">
+              {isCreatingFolder ? "Creating..." : "Create Folder"}
             </Button>
           </div>
         </form>

@@ -8,127 +8,45 @@ import {
   FileText,
   Video,
   Download,
+  Trash2,
   FolderOpen,
   FilterX,
 } from "lucide-react";
-import { useTasks } from "../../tasks/hooks/useTasks.js";
 import { formatDate } from "../../../shared/utils/formatDate.js";
 import { isSafeHttpUrl } from "../../../shared/utils/isSafeHttpUrl.js";
 
-/**
- * Determines appropriate icon based on file type / extension
- */
 const getFileIcon = (file) => {
   const name = (file.name || "").toLowerCase();
   const type = (file.type || "").toLowerCase();
 
-  if (type.includes("image") || name.match(/\.(png|jpg|jpeg|svg|webp|fig)$/)) {
+  if (type.includes("image") || name.match(/\.(png|jpg|jpeg|svg|webp|gif|fig)$/)) {
     return { icon: FileImage, color: "bg-indigo-50 text-indigo-600" };
   }
   if (type.includes("video") || name.match(/\.(mp4|mov|webm|mkv)$/)) {
     return { icon: Video, color: "bg-purple-50 text-purple-600" };
   }
-  if (
-    type.includes("code") ||
-    name.match(/\.(js|jsx|ts|tsx|html|css|json|zip)$/)
-  ) {
+  if (type.includes("code") || name.match(/\.(js|jsx|ts|tsx|html|css|json|zip)$/)) {
     return { icon: FileCode, color: "bg-emerald-50 text-emerald-600" };
   }
   return { icon: FileText, color: "bg-cyan-50 text-cyan-600" };
 };
 
 /**
- * Categorization helper matching files with folder groupings
- */
-const matchesFolderCategory = (file, folderName) => {
-  if (!folderName) return true;
-  const name = (file.name || "").toLowerCase();
-  const type = (file.type || "").toLowerCase();
-
-  if (folderName === "Design System & UI") {
-    return (
-      type.includes("image") ||
-      name.endsWith(".png") ||
-      name.endsWith(".jpg") ||
-      name.endsWith(".jpeg") ||
-      name.endsWith(".svg") ||
-      name.endsWith(".webp") ||
-      name.endsWith(".fig")
-    );
-  }
-  if (folderName === "Product Specs & PRDs") {
-    return (
-      type.includes("pdf") ||
-      type.includes("document") ||
-      type.includes("text") ||
-      name.endsWith(".pdf") ||
-      name.endsWith(".doc") ||
-      name.endsWith(".docx") ||
-      name.endsWith(".txt") ||
-      name.endsWith(".md")
-    );
-  }
-  if (folderName === "Video Walkthroughs") {
-    return (
-      type.includes("video") ||
-      name.endsWith(".mp4") ||
-      name.endsWith(".mov") ||
-      name.endsWith(".webm") ||
-      name.endsWith(".mkv")
-    );
-  }
-  if (folderName === "Code & Prototypes") {
-    return (
-      type.includes("code") ||
-      type.includes("json") ||
-      type.includes("zip") ||
-      name.endsWith(".js") ||
-      name.endsWith(".jsx") ||
-      name.endsWith(".ts") ||
-      name.endsWith(".tsx") ||
-      name.endsWith(".html") ||
-      name.endsWith(".css") ||
-      name.endsWith(".json") ||
-      name.endsWith(".zip")
-    );
-  }
-  return file.folder === folderName;
-};
-
-/**
  * Feature Component: RecentFilesTable
  * Layer: features/files/components/
- * Responsibility: Displays real files and attachments uploaded across tasks and direct uploads with dynamic folder filtering.
+ * Responsibility: Displays real files returned by GET /api/files with folder filtering and download/delete actions.
  */
 export const RecentFilesTable = ({
+  files = [],
   selectedFolder = null,
   onClearFilter,
-  additionalFiles = [],
+  onDeleteFile,
+  isLoading = false,
 }) => {
-  const { allTasks = [] } = useTasks();
-
-  // Aggregate real attachments from tasks (memoized)
-  const taskFiles = useMemo(() => {
-    return allTasks.flatMap((task) =>
-      (task.attachments || []).map((att, idx) => ({
-        id: att._id || att.id || `${task.id || task._id}-att-${idx}`,
-        name: att.name || "Document",
-        type: att.type || "Attachment",
-        size: att.size || "1.2 MB",
-        date: formatDate(task.createdAt || new Date()),
-        author: task.creator?.name || "Team Member",
-        url: att.url || "#",
-        taskName: task.title,
-      })),
-    );
-  }, [allTasks]);
-
   const filteredFiles = useMemo(() => {
-    const combined = [...additionalFiles, ...taskFiles];
-    return selectedFolder
-      ? combined.filter((f) => matchesFolderCategory(f, selectedFolder))
-      : combined;
-  }, [additionalFiles, taskFiles, selectedFolder]);
+    if (!selectedFolder) return files;
+    return files.filter((f) => f.folder === selectedFolder);
+  }, [files, selectedFolder]);
 
   return (
     <Card className="flex flex-col">
@@ -138,7 +56,7 @@ export const RecentFilesTable = ({
             Recent Files
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Documents and assets uploaded across team projects
+            Documents and assets synced from workspace and task attachments
           </p>
         </div>
         <span className="text-xs font-semibold text-slate-500">
@@ -169,7 +87,11 @@ export const RecentFilesTable = ({
         </div>
       )}
 
-      {filteredFiles.length > 0 ? (
+      {isLoading && files.length === 0 ? (
+        <div className="py-12 text-center text-xs text-slate-400">
+          Loading workspace files from server...
+        </div>
+      ) : filteredFiles.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="w-full min-w-140 text-left text-sm text-slate-600">
             <thead>
@@ -202,26 +124,26 @@ export const RecentFilesTable = ({
                             {file.name}
                           </p>
                           <span className="text-[11px] text-slate-500 font-medium">
-                            {file.taskName}
+                            {file.taskName || file.folder || "Workspace Asset"}
                           </span>
                         </div>
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-xs font-semibold text-slate-700">
-                      {file.size}
+                      {file.size || "—"}
                     </td>
                     <td className="py-3.5 px-4 text-xs text-slate-500">
-                      {file.date}
+                      {formatDate(file.date) || "—"}
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2">
                         <Avatar
-                          name={file.author}
+                          name={file.author || "Member"}
                           size="sm"
                           className="w-6 h-6 text-[10px]"
                         />
                         <span className="text-xs font-medium text-slate-700">
-                          {file.author}
+                          {file.author || "Team Member"}
                         </span>
                       </div>
                     </td>
@@ -240,6 +162,16 @@ export const RecentFilesTable = ({
                               <Download size={15} />
                             </a>
                           )}
+                        {file.source === "workspace" && onDeleteFile && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteFile(file.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            title="Delete file"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -259,7 +191,7 @@ export const RecentFilesTable = ({
           description={
             selectedFolder
               ? "No uploaded assets currently match this folder category. Clear the filter to view all project files."
-              : "Attach deliverables, documents, and screenshots inside any project or task to track and download them here."
+              : "Upload workspace files or attach deliverables inside projects and tasks to manage them here."
           }
           actionText={selectedFolder ? "Clear Filter" : undefined}
           onAction={selectedFolder ? onClearFilter : undefined}

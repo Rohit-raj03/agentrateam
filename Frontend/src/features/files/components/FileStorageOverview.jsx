@@ -1,29 +1,26 @@
 import React, { useRef, useState } from "react";
 import { UploadCloud, HardDrive, ShieldCheck, Loader2 } from "lucide-react";
 import { Card } from "../../../shared/components/ui/Card.jsx";
-import { Button } from "../../../shared/components/ui/Button.jsx";
 import { ProgressBar } from "../../../shared/components/ui/ProgressBar.jsx";
-import { showToast } from "../../../shared/utils/toast.js";
 
 /**
  * Feature Component: FileStorageOverview
  * Layer: features/files/components/
- * Responsibility: Displays cloud storage quota gauge, interactive drag-and-drop file upload, and tier information.
+ * Responsibility: Displays live server-aggregated cloud storage quota and interactive file upload dropzone.
  */
 export const FileStorageOverview = ({
   onUploadFiles,
   isUploading = false,
   uploadProgress = 0,
-  totalFilesCount = 0,
+  storage = null,
 }) => {
   const fileInputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Dynamic storage approximation based on real tracked files
-  const baseUsedGB = 34.2;
-  const fileDeltaGB = (totalFilesCount * 0.05).toFixed(1);
-  const totalUsedGB = (baseUsedGB + parseFloat(fileDeltaGB)).toFixed(1);
-  const percentage = Math.min(100, Math.round((totalUsedGB / 50) * 100));
+  const usedFormatted = storage?.usedFormatted || "0 B";
+  const quotaFormatted = storage?.quotaFormatted || "50 GB";
+  const percentage = Number(storage?.percentageUsed || 0);
+  const trackedCount = Number(storage?.totalFilesCount || 0);
 
   const handleFileChange = (e) => {
     const files = e.target.files;
@@ -59,7 +56,7 @@ export const FileStorageOverview = ({
             Cloud Storage
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Team workspace storage allocation
+            {trackedCount} {trackedCount === 1 ? "file" : "files"} stored on server
           </p>
         </div>
         <div className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-600">
@@ -74,7 +71,7 @@ export const FileStorageOverview = ({
         multiple
         onChange={handleFileChange}
         className="hidden"
-        accept="image/*,.pdf,.doc,.docx,.txt,.zip,.fig,.mp4,.json,.js,.jsx,.ts,.tsx"
+        accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
       />
 
       {/* Interactive Upload Zone */}
@@ -112,36 +109,23 @@ export const FileStorageOverview = ({
               : "Click to upload or drag & drop"}
         </p>
         <p className="text-[11px] text-slate-500 mt-1 font-medium">
-          SVG, PNG, JPG, FIG, PDF or ZIP (max 100MB)
+          Images, PDF, Office Docs, TXT or CSV
         </p>
       </div>
 
-      {/* Quota Progress */}
+      {/* Live Server Quota Progress */}
       <div className="space-y-2 mt-4 pt-4 border-t border-slate-100">
         <div className="flex justify-between text-xs font-bold">
           <span className="text-slate-700">Storage Used</span>
           <span className="text-indigo-600">
-            {totalUsedGB} GB / 50 GB ({percentage}%)
+            {usedFormatted} / {quotaFormatted} ({percentage}%)
           </span>
         </div>
         <ProgressBar progress={percentage} color="indigo" height="h-2" />
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 pt-1">
           <ShieldCheck size={14} />
-          <span>Encrypted cloud storage with automatic daily backups</span>
+          <span>Synced live from workspace asset storage</span>
         </div>
-      </div>
-
-      <div className="mt-5">
-        <Button
-          onClick={() =>
-            showToast.success(
-              "Storage upgrade plan inquiry logged! A team member will assist you shortly.",
-            )
-          }
-          className="w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-semibold text-xs shadow-md shadow-indigo-200 cursor-pointer"
-        >
-          Upgrade Storage Plan
-        </Button>
       </div>
     </Card>
   );
