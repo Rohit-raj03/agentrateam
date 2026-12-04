@@ -12,6 +12,8 @@ import notificationRoutes from "../routes/notification.routes.js";
 import mediaRoutes from "../routes/media.routes.js";
 import imagekitRoutes from "../routes/imagekit.routes.js";
 import invitationRoutes from "../routes/invitation.routes.js";
+import fileRoutes from "../routes/file.routes.js";
+import messageRoutes from "../routes/message.routes.js";
 import { helmet } from "../middlewares/helmet.middleware.js";
 import {
   notFoundHandler,
@@ -72,10 +74,12 @@ app.use("/api/notifications", notificationRoutes);
 app.use("/api/media", mediaRoutes);
 app.use("/api/imagekit", imagekitRoutes);
 app.use("/api/invitations", invitationRoutes);
+app.use("/api/files", fileRoutes);
+app.use("/api/messages", messageRoutes);
 
 // 4. Test & Health Check Routes
 app.get("/", (req, res) => {
-  res.send("AgentraZira Backend API is running!");
+  res.send("ZYRA API (by CloudAgentra) is running!");
 });
 
 app.get("/api/health", (req, res) => {

@@ -30,6 +30,16 @@ export const formatAuthResponse = (
     timezone: user.timezone,
     twoFactorEnabled: user.twoFactorEnabled,
     isEmailVerified: user.isEmailVerified,
+    passwordChangedAt: user.passwordChangedAt || null,
+    notificationPreferences: user.notificationPreferences || {
+      assignedTasks: true,
+      weeklyDigest: true,
+      directMessages: true,
+      projectMilestones: false,
+    },
+    mutedConversations: Array.isArray(user.mutedConversations) ? user.mutedConversations : [],
+    lastActive: user.lastActive || null,
+    createdAt: user.createdAt || null,
   },
 });
 

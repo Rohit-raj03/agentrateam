@@ -187,6 +187,26 @@ export const getPersonalDashboardSummary = async (user) => {
   const completionRate =
     totalTasksCount > 0 ? Math.round((completedCount / totalTasksCount) * 100) : 0;
 
+  const taskCompletionStats = buildTaskVelocityBuckets(personalTasks);
+  const dailyBuckets = taskCompletionStats?.Daily || [];
+  const completedTrend = dailyBuckets.map((b) => b.completed || 0);
+  const activeTrend = dailyBuckets.map((b) => Math.max(0, (b.created || 0) - (b.completed || 0)));
+
+  // Real 7-day project activity trend aligned to the same Daily buckets
+  const nowDate = new Date();
+  const projectsTrend = Array.from({ length: 7 }, (_, idx) => {
+    const daysAgo = 6 - idx;
+    const endOfBucket = new Date(
+      nowDate.getFullYear(),
+      nowDate.getMonth(),
+      nowDate.getDate() - daysAgo + 1
+    );
+    return personalProjects.filter((p) => {
+      const created = p.createdAt ? new Date(p.createdAt) : null;
+      return !created || Number.isNaN(created.getTime()) || created < endOfBucket;
+    }).length;
+  });
+
   return {
     summary: {
       myTotalProjects: personalProjects.length,
@@ -199,6 +219,11 @@ export const getPersonalDashboardSummary = async (user) => {
       tasksDueToday: tasksDueToday.length,
       upcomingDeadlines: upcomingDeadlines.length,
       completionRate,
+      trends: {
+        completedTrend,
+        activeTrend,
+        projectsTrend,
+      },
     },
     myActiveProjects: myActiveProjects.slice(0, 6),
     myProjectProgress: myProjectProgress.slice(0, 8),
@@ -208,7 +233,7 @@ export const getPersonalDashboardSummary = async (user) => {
     myOverdueTasks: myOverdueTasks.slice(0, 8),
     myCompletedTasks: myCompletedTasks.slice(0, 8),
     myRecentActivities: myRecentActivities.slice(0, 10),
-    taskCompletionStats: buildTaskVelocityBuckets(personalTasks),
+    taskCompletionStats,
   };
 };
 

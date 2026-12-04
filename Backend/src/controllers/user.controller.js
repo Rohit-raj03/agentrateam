@@ -72,6 +72,7 @@ export const updateUserProfile = async (req, res) => {
       timezone,
       avatar,
       twoFactorEnabled,
+      notificationPreferences,
     } = req.body;
 
     if (name) user.name = name.trim();
@@ -104,6 +105,30 @@ export const updateUserProfile = async (req, res) => {
         typeof twoFactorEnabled === "string"
           ? twoFactorEnabled === "true"
           : Boolean(twoFactorEnabled);
+    }
+    if (notificationPreferences !== undefined && typeof notificationPreferences === "object") {
+      const prefs =
+        typeof notificationPreferences === "string"
+          ? JSON.parse(notificationPreferences)
+          : notificationPreferences;
+      user.notificationPreferences = {
+        assignedTasks:
+          prefs.assignedTasks !== undefined
+            ? Boolean(prefs.assignedTasks)
+            : user.notificationPreferences?.assignedTasks ?? true,
+        weeklyDigest:
+          prefs.weeklyDigest !== undefined
+            ? Boolean(prefs.weeklyDigest)
+            : user.notificationPreferences?.weeklyDigest ?? true,
+        directMessages:
+          prefs.directMessages !== undefined
+            ? Boolean(prefs.directMessages)
+            : user.notificationPreferences?.directMessages ?? true,
+        projectMilestones:
+          prefs.projectMilestones !== undefined
+            ? Boolean(prefs.projectMilestones)
+            : user.notificationPreferences?.projectMilestones ?? false,
+      };
     }
 
     const oldFileId = user.avatarFileId;
@@ -151,6 +176,11 @@ export const updateUserProfile = async (req, res) => {
         avatar: updatedUser.avatar,
         avatarFileId: updatedUser.avatarFileId,
         twoFactorEnabled: updatedUser.twoFactorEnabled,
+        passwordChangedAt: updatedUser.passwordChangedAt || null,
+        notificationPreferences: updatedUser.notificationPreferences,
+        mutedConversations: Array.isArray(updatedUser.mutedConversations)
+          ? updatedUser.mutedConversations
+          : [],
       },
     });
   } catch (error) {
@@ -299,6 +329,7 @@ export const changePassword = async (req, res) => {
     }
 
     user.password = newPassword;
+    user.passwordChangedAt = new Date();
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     user.refreshToken = "";
     await user.save();
