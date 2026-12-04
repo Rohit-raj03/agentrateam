@@ -6,17 +6,23 @@ import TaskModel from "../models/task.model.js";
 import ProjectModel from "../models/project.model.js";
 import { sendEmail } from "../services/email.service.js";
 import { createInvitation } from "../services/invitation.service.js";
+import { safeCleanupFile } from "../services/imagekit.service.js";
+import { BRAND } from "../constants/branding.js";
 import {
   buildAdminOrganizationDashboard,
   buildManagerDashboardData,
+  buildWorkspaceArchiveExport,
   getAdminSystemActivityLogs,
+  getOrganizationSettingsData,
   getRolePermissionsMatrix,
   getScopedAdminProjects,
   getScopedAdminTasks,
   getScopedEmployeeWorkOverview,
   getScopedOverdueTasks,
   getScopedTaskLogs,
+  recordSystemAuditLog,
   recordTaskActivityLog,
+  updateOrganizationSettingsData,
   updateRolePermissionMatrix,
 } from "../services/adminMonitoring.service.js";
 import {
@@ -69,9 +75,9 @@ export const getAdminStats = async (req, res) => {
       totalMembers,
       totalManagers,
     ] = await Promise.all([
-      UserModel.countDocuments(),
-      UserModel.countDocuments({ isActive: true }),
-      UserModel.countDocuments({ isActive: false }),
+      UserModel.countDocuments({ approvalStatus: { $ne: "revoked" } }),
+      UserModel.countDocuments({ isActive: true, approvalStatus: { $ne: "revoked" } }),
+      UserModel.countDocuments({ isActive: false, approvalStatus: { $ne: "revoked" } }),
       UserModel.countDocuments({ role: "admin" }),
       UserModel.countDocuments({ role: "member" }),
       UserModel.countDocuments({ role: "manager" }),
@@ -246,12 +252,19 @@ export const updateUserRole = async (req, res) => {
     user.role = normalizedRole;
     await user.save();
 
+    await recordSystemAuditLog({
+      actor: req.user,
+      action: `updated role to ${normalizedRole}`,
+      resource: user.name || user.email,
+      category: "Security",
+    });
+
     // Trigger role update notification email
     const clientBaseUrl = config.CLIENT_URL;
 
     await sendEmail({
       to: user.email,
-      subject: `Your AgentraZira role has been updated to ${normalizedRole.toUpperCase()}`,
+      subject: `Your ${BRAND.PRODUCT_NAME} role has been updated to ${normalizedRole.toUpperCase()}`,
       html: roleUpdatedTemplate({
         name: user.name,
         role: normalizedRole,
@@ -496,8 +509,15 @@ export const updateUserDetails = async (req, res) => {
 
     // If changes were made, trigger notification email concurrently
     if (changes.length > 0) {
+      await recordSystemAuditLog({
+        actor: req.user,
+        action: "updated user profile & credentials",
+        resource: user.name || user.email,
+        category: "Users",
+        details: changes.map((c) => `${c.label}: ${c.newValue}`).join(", "),
+      });
       const clientBaseUrl = config.CLIENT_URL;
-      const emailSubject = "Your AgentraZira account details have been updated";
+      const emailSubject = `Your ${BRAND.PRODUCT_NAME} account details have been updated`;
       const emailHtml = accountDetailsUpdatedTemplate({
         name: user.name,
         changes,
@@ -586,6 +606,13 @@ export const toggleUserStatus = async (req, res) => {
     }
     await user.save();
 
+    await recordSystemAuditLog({
+      actor: req.user,
+      action: user.isActive ? "activated user account" : "deactivated user account",
+      resource: user.name || user.email,
+      category: "Users",
+    });
+
     // If account was activated, update any pending invitation and notify the user
     const clientBaseUrl = config.CLIENT_URL;
     const loginUrl = `${clientBaseUrl}/login`;
@@ -602,7 +629,7 @@ export const toggleUserStatus = async (req, res) => {
 
         await sendEmail({
           to: user.email,
-          subject: "Your AgentraZira account has been approved and activated!",
+          subject: `Your ${BRAND.PRODUCT_NAME} account has been approved and activated!`,
           html: accountApprovedTemplate({
             name: user.name,
             loginUrl,
@@ -617,7 +644,7 @@ export const toggleUserStatus = async (req, res) => {
       try {
         await sendEmail({
           to: user.email,
-          subject: "Your AgentraZira account has been deactivated",
+          subject: `Your ${BRAND.PRODUCT_NAME} account has been deactivated`,
           html: accountDeactivatedTemplate({
             name: user.name,
             clientBaseUrl,
@@ -678,6 +705,17 @@ export const deleteUser = async (req, res) => {
       });
     }
 
+    if (user.avatarFileId) {
+      safeCleanupFile(user.avatarFileId).catch(() => {});
+    }
+
+    await recordSystemAuditLog({
+      actor: req.user,
+      action: "removed user account",
+      resource: user.name || user.email,
+      category: "Users",
+    });
+
     // Revoke associated invitation when user is deleted from user db
     try {
       const cleanEmail = (user.email || "").toLowerCase().trim();
@@ -700,7 +738,7 @@ export const deleteUser = async (req, res) => {
 
       await sendEmail({
         to: user.email,
-        subject: "Your AgentraZira invitation has been revoked",
+        subject: `Your ${BRAND.PRODUCT_NAME} invitation has been revoked`,
         html: accountRevokedTemplate({
           name: user.name,
           clientBaseUrl,
@@ -794,6 +832,13 @@ export const createAdminUser = async (req, res) => {
       location,
       password,
       username,
+    });
+
+    await recordSystemAuditLog({
+      actor: req.user,
+      action: "created a new user account",
+      resource: newUser.name || newUser.email,
+      category: "Users",
     });
 
     return res.status(201).json({
@@ -1140,9 +1185,10 @@ export const getPermissionsMatrix = async (req, res) => {
       });
     }
 
+    const permissions = await getRolePermissionsMatrix();
     return res.status(200).json({
       success: true,
-      permissions: getRolePermissionsMatrix(),
+      permissions,
     });
   } catch (error) {
     return res.status(500).json({
@@ -1167,7 +1213,12 @@ export const updatePermissionsMatrix = async (req, res) => {
     }
 
     const { role, permissionKey, value } = req.body || {};
-    const permissions = updateRolePermissionMatrix(role, permissionKey, value);
+    const permissions = await updateRolePermissionMatrix(
+      role,
+      permissionKey,
+      value,
+      req.user
+    );
 
     return res.status(200).json({
       success: true,
@@ -1178,6 +1229,95 @@ export const updatePermissionsMatrix = async (req, res) => {
     return res.status(error.statusCode || 500).json({
       success: false,
       message: error.message || "Server error updating role permissions",
+    });
+  }
+};
+
+/**
+ * @desc    Get Organization & System Settings
+ * @route   GET /api/admin/settings
+ * @access  Private / Admin or Manager
+ */
+export const getOrganizationSettings = async (req, res) => {
+  try {
+    if (!isAdminRequester(req) && !isManagerRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Admin or Manager role required.",
+      });
+    }
+
+    const settings = await getOrganizationSettingsData();
+    return res.status(200).json({
+      success: true,
+      settings,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Server error fetching organization settings",
+    });
+  }
+};
+
+/**
+ * @desc    Update Organization & System Settings (Admin only)
+ * @route   PATCH /api/admin/settings
+ * @access  Private / Admin
+ */
+export const updateOrganizationSettings = async (req, res) => {
+  try {
+    if (!isAdminRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can modify organization settings.",
+      });
+    }
+
+    const settings = await updateOrganizationSettingsData(req.user, req.body || {});
+    return res.status(200).json({
+      success: true,
+      message: "Organization settings updated successfully.",
+      settings,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Server error updating organization settings",
+    });
+  }
+};
+
+/**
+ * @desc    Export Full Workspace Archive Snapshot JSON (Admin only)
+ * @route   GET /api/admin/export
+ * @access  Private / Admin
+ */
+export const exportWorkspaceArchive = async (req, res) => {
+  try {
+    if (!isAdminRequester(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can export workspace data.",
+      });
+    }
+
+    const snapshot = await buildWorkspaceArchiveExport();
+    await recordSystemAuditLog({
+      actor: req.user,
+      action: "exported full workspace archive",
+      resource: snapshot.settings?.orgName || "Workspace",
+      category: "Security",
+    });
+
+    return res.status(200).json({
+      success: true,
+      snapshot,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Server error exporting workspace snapshot",
     });
   }
 };

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Invitation from "../models/invitation.model.js";
 import invitationService from "../services/invitation.service.js";
+import { recordSystemAuditLog } from "../services/adminMonitoring.service.js";
 import { getRefreshTokenCookieOptions } from "../utils/generateToken.js";
 import { formatAuthResponse as buildAuthResponse } from "../utils/authResponse.util.js";
 
@@ -88,6 +89,13 @@ export const createInvitation = async (req, res) => {
       jobProfile,
       phoneNumber,
       location,
+    });
+
+    await recordSystemAuditLog({
+      actor: req.user,
+      action: `invited ${invitation.role} member`,
+      resource: invitation.name || invitation.email,
+      category: "Teams",
     });
 
     return res.status(201).json({

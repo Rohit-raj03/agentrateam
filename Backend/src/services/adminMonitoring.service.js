@@ -4,6 +4,13 @@ import ProjectModel from "../models/project.model.js";
 import TaskModel from "../models/task.model.js";
 import TaskLogModel from "../models/taskLog.model.js";
 import AuditLogModel from "../models/auditLog.model.js";
+import SystemAuditLogModel from "../models/systemAuditLog.model.js";
+import OrganizationSettingsModel, {
+  DEFAULT_ORG_SETTINGS,
+} from "../models/organizationSettings.model.js";
+import RolePermissionModel, {
+  DEFAULT_ROLE_PERMISSIONS_MATRIX,
+} from "../models/rolePermission.model.js";
 import CommentModel from "../models/comment.model.js";
 import Invitation from "../models/invitation.model.js";
 import { escapeRegex } from "../utils/regex.util.js";
@@ -87,7 +94,7 @@ export const buildTaskVelocityBuckets = (tasks = []) => {
         }
       }
       if (isCompletedTaskStatus(task.status)) {
-        const doneRaw = task.updatedAt || task.createdAt || task.dueDate;
+        const doneRaw = task.completedAt || task.updatedAt || task.createdAt || task.dueDate;
         if (doneRaw) {
           const dd = new Date(doneRaw);
           if (!Number.isNaN(dd.getTime())) {
@@ -677,6 +684,8 @@ export const buildManagerDashboardData = async (user) => {
     revoked: invitationsList.filter((i) => i.status === "revoked" || i.status === "expired").length,
   };
 
+  const orgSettings = await getOrganizationSettingsData();
+
   return {
     summary: {
       totalEmployees,
@@ -690,6 +699,7 @@ export const buildManagerDashboardData = async (user) => {
       overdueTasks,
       invitationStats,
     },
+    orgSettings,
     invitationStats,
     taskVelocityChart: buildTaskVelocityBuckets(tasks),
     recentEmployeeActivities: employeeActivities.slice(0, 8),
@@ -847,38 +857,213 @@ export const getScopedAdminTasks = async (user, queryParams = {}) => {
   };
 };
 
-const rolePermissionsStore = {
-  Admin: {
-    manage_users: true,
-    manage_projects: true,
-    manage_tasks: true,
-    manage_teams: true,
-    view_analytics: true,
-    manage_settings: true,
-  },
-  "Project Manager": {
-    manage_users: false,
-    manage_projects: true,
-    manage_tasks: true,
-    manage_teams: true,
-    view_analytics: true,
-    manage_settings: false,
-  },
-  Member: {
-    manage_users: false,
-    manage_projects: true,
-    manage_tasks: true,
-    manage_teams: false,
-    view_analytics: false,
-    manage_settings: false,
-  },
+const isDbConnected = () => mongoose.connection?.readyState === 1;
+
+const cloneDefaultMatrix = () =>
+  JSON.parse(JSON.stringify(DEFAULT_ROLE_PERMISSIONS_MATRIX));
+
+let unitTestFallbackPermissions = cloneDefaultMatrix();
+
+/**
+ * Record an immutable persistent audit trail event in SystemAuditLogModel.
+ */
+export const recordSystemAuditLog = async ({
+  actor = null,
+  action,
+  resource,
+  category = "General",
+  details = "",
+  metadata = {},
+}) => {
+  try {
+    if (!isDbConnected() || !action || !resource) return null;
+    return await SystemAuditLogModel.create({
+      actor: actor?._id || actor?.id || null,
+      actorName: actor?.name || actor?.username || "System",
+      actorAvatar: actor?.avatar || "",
+      action,
+      resource,
+      category,
+      details,
+      metadata,
+      timestamp: new Date(),
+    });
+  } catch (err) {
+    console.error("Failed to record system audit log:", err.message);
+    return null;
+  }
 };
 
-export const getRolePermissionsMatrix = () =>
-  JSON.parse(JSON.stringify(rolePermissionsStore));
+/**
+ * Retrieve persistent Organization & System settings (auto-initializing singleton doc when DB connected).
+ */
+export const getOrganizationSettingsData = async () => {
+  if (!isDbConnected()) {
+    return JSON.parse(JSON.stringify(DEFAULT_ORG_SETTINGS));
+  }
 
-export const updateRolePermissionMatrix = (role, permissionKey, value) => {
-  if (!rolePermissionsStore[role]) {
+  let doc = await OrganizationSettingsModel.findOne({ key: "default" }).lean();
+  if (!doc) {
+    doc = await OrganizationSettingsModel.create({ key: "default" });
+    doc = doc.toObject();
+  }
+  return {
+    orgName: doc.orgName || DEFAULT_ORG_SETTINGS.orgName,
+    domain: doc.domain || DEFAULT_ORG_SETTINGS.domain,
+    timezone: doc.timezone || DEFAULT_ORG_SETTINGS.timezone,
+    enforce2FA:
+      doc.enforce2FA !== undefined ? Boolean(doc.enforce2FA) : DEFAULT_ORG_SETTINGS.enforce2FA,
+    sessionTimeout: doc.sessionTimeout || DEFAULT_ORG_SETTINGS.sessionTimeout,
+    retentionDays: doc.retentionDays || DEFAULT_ORG_SETTINGS.retentionDays,
+    storageQuotaBytes:
+      Number(doc.storageQuotaBytes) || DEFAULT_ORG_SETTINGS.storageQuotaBytes,
+    departments:
+      Array.isArray(doc.departments) && doc.departments.length > 0
+        ? doc.departments
+        : DEFAULT_ORG_SETTINGS.departments,
+    updatedAt: doc.updatedAt || null,
+  };
+};
+
+/**
+ * Persist Organization & System settings into MongoDB.
+ */
+export const updateOrganizationSettingsData = async (adminUser, updates = {}) => {
+  const allowedFields = {};
+  if (typeof updates.orgName === "string" && updates.orgName.trim()) {
+    allowedFields.orgName = updates.orgName.trim();
+  }
+  if (typeof updates.domain === "string" && updates.domain.trim()) {
+    allowedFields.domain = updates.domain.trim();
+  }
+  if (typeof updates.timezone === "string" && updates.timezone.trim()) {
+    allowedFields.timezone = updates.timezone.trim();
+  }
+  if (updates.enforce2FA !== undefined) {
+    allowedFields.enforce2FA = Boolean(updates.enforce2FA);
+  }
+  if (typeof updates.sessionTimeout === "string" && updates.sessionTimeout.trim()) {
+    allowedFields.sessionTimeout = updates.sessionTimeout.trim();
+  }
+  if (typeof updates.retentionDays === "string" && updates.retentionDays.trim()) {
+    allowedFields.retentionDays = updates.retentionDays.trim();
+  }
+  if (updates.storageQuotaBytes !== undefined && Number(updates.storageQuotaBytes) > 0) {
+    allowedFields.storageQuotaBytes = Number(updates.storageQuotaBytes);
+  }
+  if (Array.isArray(updates.departments) && updates.departments.length > 0) {
+    allowedFields.departments = updates.departments;
+  }
+  if (adminUser?._id || adminUser?.id) {
+    allowedFields.updatedBy = adminUser._id || adminUser.id;
+  }
+
+  if (!isDbConnected()) {
+    return {
+      ...DEFAULT_ORG_SETTINGS,
+      ...allowedFields,
+    };
+  }
+
+  const doc = await OrganizationSettingsModel.findOneAndUpdate(
+    { key: "default" },
+    { $set: allowedFields, $setOnInsert: { key: "default" } },
+    { new: true, upsert: true }
+  ).lean();
+
+  await recordSystemAuditLog({
+    actor: adminUser,
+    action: "updated organization settings",
+    resource: doc.orgName || DEFAULT_ORG_SETTINGS.orgName,
+    category: "Settings",
+    metadata: { fields: Object.keys(allowedFields) },
+  });
+
+  return getOrganizationSettingsData();
+};
+
+/**
+ * Export full sanitized workspace archive JSON snapshot.
+ */
+export const buildWorkspaceArchiveExport = async () => {
+  const [settings, permissions, users, projects, tasks, invitations, systemLogs, taskLogs, auditLogs] =
+    await Promise.all([
+      getOrganizationSettingsData(),
+      getRolePermissionsMatrix(),
+      UserModel.find().select("-password -refreshToken -resetPasswordToken -resetPasswordExpires").lean(),
+      ProjectModel.find().lean(),
+      TaskModel.find().lean(),
+      Invitation.find().select("-tokenHash").lean(),
+      SystemAuditLogModel.find().sort({ timestamp: -1 }).limit(500).lean(),
+      TaskLogModel.find().sort({ timestamp: -1 }).limit(500).lean(),
+      AuditLogModel.find().sort({ timestamp: -1 }).limit(500).lean(),
+    ]);
+
+  return {
+    exportedAt: new Date().toISOString(),
+    settings,
+    permissions,
+    counts: {
+      users: users.length,
+      projects: projects.length,
+      tasks: tasks.length,
+      invitations: invitations.length,
+      systemLogs: systemLogs.length,
+      taskLogs: taskLogs.length,
+      deletionAuditLogs: auditLogs.length,
+    },
+    data: {
+      users,
+      projects,
+      tasks,
+      invitations,
+      systemLogs,
+      taskLogs,
+      deletionAuditLogs: auditLogs,
+    },
+  };
+};
+
+/**
+ * Retrieve persistent Role Permissions Matrix from MongoDB.
+ */
+export const getRolePermissionsMatrix = async () => {
+  if (!isDbConnected()) {
+    return JSON.parse(JSON.stringify(unitTestFallbackPermissions));
+  }
+
+  const existing = await RolePermissionModel.find().lean();
+  const matrix = cloneDefaultMatrix();
+
+  if (existing.length === 0) {
+    await RolePermissionModel.insertMany(
+      Object.entries(matrix).map(([role, permissions]) => ({ role, permissions }))
+    ).catch(() => null);
+    return matrix;
+  }
+
+  for (const row of existing) {
+    if (row.role && row.permissions && matrix[row.role]) {
+      matrix[row.role] = {
+        ...matrix[row.role],
+        ...row.permissions,
+      };
+    }
+  }
+  return matrix;
+};
+
+/**
+ * Persist a role permission update into MongoDB and record a Security audit event.
+ */
+export const updateRolePermissionMatrix = async (
+  role,
+  permissionKey,
+  value,
+  actor = null
+) => {
+  const matrix = await getRolePermissionsMatrix();
+  if (!matrix[role]) {
     const err = new Error(`Invalid role '${role}'`);
     err.statusCode = 400;
     throw err;
@@ -888,13 +1073,41 @@ export const updateRolePermissionMatrix = (role, permissionKey, value) => {
     err.statusCode = 400;
     throw err;
   }
-  if (!(permissionKey in rolePermissionsStore[role])) {
+  if (!(permissionKey in matrix[role])) {
     const err = new Error(`Invalid permission key '${permissionKey}'`);
     err.statusCode = 400;
     throw err;
   }
-  rolePermissionsStore[role][permissionKey] = Boolean(value);
-  return getRolePermissionsMatrix();
+
+  const boolVal = Boolean(value);
+  matrix[role][permissionKey] = boolVal;
+
+  if (!isDbConnected()) {
+    unitTestFallbackPermissions[role][permissionKey] = boolVal;
+    return JSON.parse(JSON.stringify(unitTestFallbackPermissions));
+  }
+
+  await RolePermissionModel.findOneAndUpdate(
+    { role },
+    {
+      $set: {
+        role,
+        [`permissions.${permissionKey}`]: boolVal,
+        updatedBy: actor?._id || actor?.id || null,
+      },
+    },
+    { new: true, upsert: true }
+  );
+
+  await recordSystemAuditLog({
+    actor,
+    action: `${boolVal ? "enabled" : "disabled"} ${permissionKey} for ${role}`,
+    resource: permissionKey,
+    category: "Security",
+    metadata: { role, permissionKey, value: boolVal },
+  });
+
+  return matrix;
 };
 
 /**
@@ -1006,20 +1219,12 @@ export const recordTaskActivityLog = async ({
 
 /**
  * Retrieve consolidated system activity & audit logs for Administrators.
- * Combines immutable AuditLog records with live Task, Project, User, and Invitation events.
+ * Combines immutable SystemAuditLogModel, AuditLogModel, and TaskLogModel entries,
+ * with server-side category & search filtering.
  */
 export const getAdminSystemActivityLogs = async (queryParams = {}) => {
-  const { pageNum, limitNum, skip } = parsePagination(queryParams);
-
-  const [auditCount, auditLogs] = await Promise.all([
-    AuditLogModel.countDocuments(),
-    AuditLogModel.find()
-      .populate("deletedBy", "name email avatar username")
-      .sort({ timestamp: -1 })
-      .skip(skip)
-      .limit(limitNum)
-      .lean(),
-  ]);
+  const { search = "", category = "ALL", page, limit } = queryParams;
+  const { pageNum, limitNum } = parsePagination({ page, limit });
 
   const formatNormalizedAudit = (a) => {
     const ts = a.timestamp || a.createdAt || new Date();
@@ -1032,11 +1237,19 @@ export const getAdminSystemActivityLogs = async (queryParams = {}) => {
       resource: a.taskTitle || a.action || "Task",
       category: "Tasks",
       rawTimestamp: ts,
-      timestamp: new Date(ts).toLocaleString(),
+      timestamp: new Date(ts).toISOString(),
     };
   };
 
-  if (mongoose.connection?.readyState !== 1) {
+  if (!isDbConnected()) {
+    const [auditCount, auditLogs] = await Promise.all([
+      AuditLogModel.countDocuments(),
+      AuditLogModel.find()
+        .populate("deletedBy", "name email avatar username")
+        .sort({ timestamp: -1 })
+        .limit(limitNum)
+        .lean(),
+    ]);
     return {
       logs: auditLogs.map(formatNormalizedAudit),
       total: auditCount,
@@ -1046,46 +1259,52 @@ export const getAdminSystemActivityLogs = async (queryParams = {}) => {
     };
   }
 
-  const [taskLogsRes, projectsRes, usersRes, invitationsRes, fallbackTasksRes] =
-    await Promise.allSettled([
-      TaskLogModel.find()
-        .populate("performedBy", "name email avatar username")
-        .sort({ timestamp: -1 })
-        .limit(40)
-        .lean(),
-      ProjectModel.find()
-        .populate("owner", "name avatar")
-        .populate("manager", "name avatar")
-        .sort({ updatedAt: -1 })
-        .limit(20)
-        .lean(),
-      UserModel.find({ approvalStatus: { $ne: "revoked" } })
-        .select("name email avatar role department jobTitle isActive approvalStatus createdAt updatedAt")
-        .sort({ updatedAt: -1 })
-        .limit(20)
-        .lean(),
-      Invitation.find()
-        .populate("invitedBy", "name avatar")
-        .sort({ updatedAt: -1 })
-        .limit(20)
-        .lean(),
-      TaskModel.find()
-        .populate("creator", "name avatar")
-        .sort({ updatedAt: -1 })
-        .limit(20)
-        .lean(),
-    ]);
+  const [systemLogsRes, auditLogsRes, taskLogsRes] = await Promise.allSettled([
+    SystemAuditLogModel.find()
+      .populate("actor", "name email avatar username")
+      .sort({ timestamp: -1 })
+      .limit(100)
+      .lean(),
+    AuditLogModel.find()
+      .populate("deletedBy", "name email avatar username")
+      .sort({ timestamp: -1 })
+      .limit(100)
+      .lean(),
+    TaskLogModel.find()
+      .populate("performedBy", "name email avatar username")
+      .sort({ timestamp: -1 })
+      .limit(100)
+      .lean(),
+  ]);
 
-  const combined = auditLogs.map(formatNormalizedAudit);
-  const seenTaskIds = new Set(
-    (taskLogsRes.status === "fulfilled" ? taskLogsRes.value : []).map((t) =>
-      t.taskId?.toString()
-    )
-  );
+  const combined = [];
+
+  if (systemLogsRes.status === "fulfilled") {
+    for (const sl of systemLogsRes.value) {
+      const ts = sl.timestamp || sl.createdAt || new Date();
+      combined.push({
+        id: `syslog-${sl._id}`,
+        user: sl.actor?.name || sl.actorName || "Administrator",
+        userAvatar: sl.actor?.avatar || sl.actorAvatar || "",
+        action: sl.action,
+        resource: sl.resource,
+        category: sl.category || "General",
+        details: sl.details || "",
+        rawTimestamp: ts,
+        timestamp: new Date(ts).toISOString(),
+      });
+    }
+  }
+
+  if (auditLogsRes.status === "fulfilled") {
+    for (const a of auditLogsRes.value) {
+      combined.push(formatNormalizedAudit(a));
+    }
+  }
 
   if (taskLogsRes.status === "fulfilled") {
     for (const tl of taskLogsRes.value) {
-      const ts = tl.timestamp || tl.createdAt;
+      const ts = tl.timestamp || tl.createdAt || new Date();
       let actionLabel = "updated task";
       if (tl.action === "TASK_CREATED") actionLabel = "created task";
       else if (tl.action === "TASK_STATUS_CHANGED") {
@@ -1110,86 +1329,35 @@ export const getAdminSystemActivityLogs = async (queryParams = {}) => {
         resource: tl.taskTitle || "Task",
         category: "Tasks",
         rawTimestamp: ts,
-        timestamp: new Date(ts).toLocaleString(),
+        timestamp: new Date(ts).toISOString(),
       });
     }
   }
 
-  if (fallbackTasksRes.status === "fulfilled") {
-    for (const task of fallbackTasksRes.value) {
-      if (seenTaskIds.has(task._id?.toString())) continue;
-      const ts = task.updatedAt || task.createdAt;
-      combined.push({
-        id: `task-${task._id}`,
-        user: task.creator?.name || "Team Member",
-        userAvatar: task.creator?.avatar || "",
-        action: `tracked task (${task.status || "TODO"})`,
-        resource: task.title || "Task",
-        category: "Tasks",
-        rawTimestamp: ts,
-        timestamp: new Date(ts).toLocaleString(),
-      });
-    }
+  let filtered = combined;
+  if (category && category !== "ALL") {
+    const targetCat = String(category).toLowerCase();
+    filtered = filtered.filter((item) => String(item.category || "").toLowerCase() === targetCat);
+  }
+  if (search && String(search).trim()) {
+    const q = String(search).trim().toLowerCase();
+    filtered = filtered.filter(
+      (item) =>
+        String(item.user || "").toLowerCase().includes(q) ||
+        String(item.action || "").toLowerCase().includes(q) ||
+        String(item.resource || "").toLowerCase().includes(q)
+    );
   }
 
-  if (projectsRes.status === "fulfilled") {
-    for (const proj of projectsRes.value) {
-      const actor = proj.manager || proj.owner;
-      const ts = proj.updatedAt || proj.createdAt;
-      combined.push({
-        id: `proj-${proj._id}`,
-        user: actor?.name || "Project Lead",
-        userAvatar: actor?.avatar || "",
-        action: `updated project (${proj.status || "ACTIVE"})`,
-        resource: proj.name || "Project",
-        category: "Projects",
-        rawTimestamp: ts,
-        timestamp: new Date(ts).toLocaleString(),
-      });
-    }
-  }
+  filtered.sort((a, b) => new Date(b.rawTimestamp) - new Date(a.rawTimestamp));
 
-  if (usersRes.status === "fulfilled") {
-    for (const u of usersRes.value) {
-      const ts = u.updatedAt || u.createdAt;
-      combined.push({
-        id: `user-${u._id}`,
-        user: u.name || u.email,
-        userAvatar: u.avatar || "",
-        action: u.isActive ? "account active as" : "account deactivated as",
-        resource: `${u.role} (${u.jobTitle || u.department || "Member"})`,
-        category: "Users",
-        rawTimestamp: ts,
-        timestamp: new Date(ts).toLocaleString(),
-      });
-    }
-  }
-
-  if (invitationsRes.status === "fulfilled") {
-    for (const inv of invitationsRes.value) {
-      const ts = inv.updatedAt || inv.createdAt;
-      combined.push({
-        id: `inv-${inv._id}`,
-        user: inv.invitedBy?.name || "Administrator",
-        userAvatar: inv.invitedBy?.avatar || "",
-        action: `invitation ${inv.status || "pending"} for`,
-        resource: inv.name || inv.email,
-        category: "Teams",
-        rawTimestamp: ts,
-        timestamp: new Date(ts).toLocaleString(),
-      });
-    }
-  }
-
-  combined.sort((a, b) => new Date(b.rawTimestamp) - new Date(a.rawTimestamp));
-
-  const total = combined.length;
+  const total = filtered.length;
   const totalPages = Math.max(1, Math.ceil(total / limitNum));
   const safePage = Math.min(pageNum, totalPages);
   const start = (safePage - 1) * limitNum;
 
   return {
-    logs: combined.slice(start, start + limitNum),
+    logs: filtered.slice(start, start + limitNum),
     total,
     page: safePage,
     limit: limitNum,

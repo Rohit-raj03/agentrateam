@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import TeamModel from "../models/team.model.js";
 import UserModel from "../models/user.model.js";
+import invitationService from "../services/invitation.service.js";
+import { recordSystemAuditLog } from "../services/adminMonitoring.service.js";
 
 /**
  * @desc    Get teams accessible by current user
@@ -42,7 +44,10 @@ export const getTeams = async (req, res) => {
  */
 export const getTeamMembers = async (req, res) => {
   try {
-    const users = await UserModel.find({ isActive: true }).select("-password");
+    const users = await UserModel.find({
+      isActive: true,
+      approvalStatus: { $nin: ["pending", "revoked"] },
+    }).select("-password");
     const safeUsers = users.map((u) => {
       const obj = u.toObject ? u.toObject() : { ...u };
       return {
@@ -56,6 +61,9 @@ export const getTeamMembers = async (req, res) => {
         jobTitle: obj.jobTitle,
         department: obj.department,
         responsibility: obj.responsibility || "",
+        timezone: obj.timezone || "",
+        isActive: obj.isActive !== false,
+        lastActive: obj.lastActive || obj.updatedAt || null,
       };
     });
     return res.status(200).json({
@@ -73,13 +81,13 @@ export const getTeamMembers = async (req, res) => {
 };
 
 /**
- * @desc    Send team invitation to email
+ * @desc    Send real persisted workspace invitation via Team panel
  * @route   POST /api/teams/invite
- * @access  Private
+ * @access  Private (Admin & Manager for Member invitations)
  */
 export const inviteTeamMember = async (req, res) => {
   try {
-    const { email, role, name } = req.body || {};
+    const { email, role, name, jobTitle, department } = req.body || {};
 
     if (!email || !email.trim()) {
       return res.status(400).json({
@@ -96,14 +104,61 @@ export const inviteTeamMember = async (req, res) => {
       });
     }
 
-    return res.status(200).json({
+    const requesterRole = String(req.user?.role || "member").toLowerCase();
+    if (requesterRole !== "admin" && requesterRole !== "manager") {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators or managers can send workspace invitations.",
+      });
+    }
+
+    const rawRole = String(role || "member").trim();
+    const lowerRole = rawRole.toLowerCase();
+    const systemRole =
+      lowerRole === "admin" || lowerRole === "manager" || lowerRole === "member"
+        ? lowerRole
+        : "member";
+
+    if (requesterRole === "manager" && systemRole !== "member") {
+      return res.status(403).json({
+        success: false,
+        message: "Managers can only invite Member accounts.",
+      });
+    }
+
+    const resolvedName =
+      name && String(name).trim()
+        ? String(name).trim()
+        : normalizedEmail.split("@")[0];
+    const resolvedJobTitle =
+      jobTitle?.trim() || (systemRole === "member" && lowerRole !== "member" ? rawRole : "Team Member");
+
+    const { invitation, user: createdUser } =
+      await invitationService.createInvitation({
+        adminUser: req.user,
+        name: resolvedName,
+        email: normalizedEmail,
+        role: systemRole,
+        jobTitle: resolvedJobTitle,
+        department,
+      });
+
+    await recordSystemAuditLog({
+      actor: req.user,
+      action: `invited team member (${systemRole})`,
+      resource: normalizedEmail,
+      category: "Teams",
+    });
+
+    return res.status(201).json({
       success: true,
       message: `Invitation successfully sent to ${normalizedEmail}`,
-      data: { email: normalizedEmail, role: role || "member", name: name || "" },
+      data: invitation,
+      user: createdUser,
     });
   } catch (error) {
     console.error("inviteTeamMember error:", error.message);
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
       message: error.message || "Server error sending invite",
     });

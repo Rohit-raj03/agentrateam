@@ -18,6 +18,9 @@ import {
   getPermissionsMatrix,
   updatePermissionsMatrix,
   updateAdminPanelTask,
+  getOrganizationSettings,
+  updateOrganizationSettings,
+  exportWorkspaceArchive,
 } from "../controllers/admin.controller.js";
 import {
   protect,
@@ -51,6 +54,9 @@ router.delete("/users/:id", requireAdmin, deleteUser);
 router.get("/audit-logs", requireAdmin, getAuditLogs);
 router.get("/permissions", requireAdmin, getPermissionsMatrix);
 router.patch("/permissions", requireAdmin, updatePermissionsMatrix);
+router.get("/settings", requireManagerOrAdmin, getOrganizationSettings);
+router.patch("/settings", requireAdmin, updateOrganizationSettings);
+router.get("/export", requireAdmin, exportWorkspaceArchive);
 
 export default router;
 

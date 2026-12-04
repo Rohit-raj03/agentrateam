@@ -2,8 +2,10 @@ import mongoose from "mongoose";
 import ProjectModel from "../models/project.model.js";
 import UserModel from "../models/user.model.js";
 import TaskModel from "../models/task.model.js";
+import TaskLogModel from "../models/taskLog.model.js";
 import CommentModel from "../models/comment.model.js";
 import NotificationModel from "../models/notification.model.js";
+import { recordSystemAuditLog } from "../services/adminMonitoring.service.js";
 import { safeCleanupFile } from "../services/imagekit.service.js";
 import { escapeRegex } from "../utils/regex.util.js";
 import { parsePagination } from "../utils/controller.util.js";
@@ -178,6 +180,13 @@ export const createProject = async (req, res) => {
       .populate("members.user", "name email avatar username jobTitle");
 
     const [withStats] = await attachTaskStats([populated]);
+
+    await recordSystemAuditLog({
+      actor: req.user,
+      action: "created a new project",
+      resource: project.name,
+      category: "Projects",
+    });
 
     return res.status(201).json({
       success: true,
@@ -615,10 +624,21 @@ export const deleteProject = async (req, res) => {
     // Delete all connected tasks, comments, notifications, and the project
     await Promise.all([
       TaskModel.deleteMany({ project: projectId }),
+      ...(mongoose.connection?.readyState === 1
+        ? [TaskLogModel.deleteMany({ projectId })]
+        : []),
       CommentModel.deleteMany({ project: projectId }),
       NotificationModel.deleteMany({ relatedProject: projectId }),
     ]);
     await ProjectModel.findByIdAndDelete(projectId);
+
+    const reason = String(req.body?.reason || "").trim();
+    await recordSystemAuditLog({
+      actor: req.user,
+      action: reason ? `deleted project (${reason})` : "deleted project",
+      resource: project.name,
+      category: "Projects",
+    });
 
     // Clean up project cover and unreferenced task attachments in ImageKit
     if (project.coverImageFileId) {
