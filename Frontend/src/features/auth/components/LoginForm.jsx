@@ -73,7 +73,7 @@ export const LoginForm = () => {
           label="Email Address"
           name="email"
           type="email"
-          placeholder="alex@agentrazira.io"
+          placeholder="alex@cloudagentra.com"
           value={values.email}
           onChange={handleChange}
           icon={EmailOrUserIcon}

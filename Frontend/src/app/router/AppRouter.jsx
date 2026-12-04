@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect } from "react";
 import {
   createBrowserRouter,
   RouterProvider,
@@ -9,6 +9,35 @@ import { ProtectedRoute } from "./ProtectedRoute.jsx";
 import { MainLayout } from "../../shared/components/layout/MainLayout.jsx";
 import { PageLoadingFallback } from "../../shared/components/ui/PageLoadingFallback.jsx";
 import { RouteErrorBoundary } from "../../shared/components/ui/RouteErrorBoundary.jsx";
+import { BRAND } from "../../shared/constants/branding.js";
+
+const ROUTE_TITLES = [
+  { prefix: ROUTES.LOGIN, title: `Sign In | ${BRAND.COMPANY_NAME}` },
+  { prefix: ROUTES.REGISTER, title: `Create Account | ${BRAND.COMPANY_NAME}` },
+  { prefix: ROUTES.FORGOT_PASSWORD, title: `Forgot Password | ${BRAND.COMPANY_NAME}` },
+  { prefix: ROUTES.RESET_PASSWORD, title: `Reset Password | ${BRAND.COMPANY_NAME}` },
+  { prefix: ROUTES.ACCEPT_INVITATION, title: `Accept Invitation | ${BRAND.COMPANY_NAME}` },
+  { prefix: ROUTES.ADMIN_EMPLOYEES, title: `Employees | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.ADMIN, title: `Admin Console | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.CREATE_TASK, title: `Create Task | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.TASKS, title: `Tasks | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.PROJECTS, title: `Projects | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.TEAM, title: `Team | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.TIMELINE, title: `Timeline | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.FILES, title: `Files | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.MESSAGES, title: `Messages | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.PROFILE, title: `Profile | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.SETTINGS, title: `Settings | ${BRAND.PRODUCT_NAME}` },
+  { prefix: ROUTES.DASHBOARD, title: `Dashboard | ${BRAND.PRODUCT_NAME}` },
+];
+
+const syncDocumentTitle = (pathname = "") => {
+  if (typeof document === "undefined") return;
+  const matched = ROUTE_TITLES.find((entry) => pathname.startsWith(entry.prefix));
+  document.title = matched
+    ? matched.title
+    : `${BRAND.PRODUCT_NAME} — ${BRAND.PRODUCT_TAGLINE}`;
+};
 
 // Safe lazy loading: automatically supports both default and named component exports
 const safeLazy = (importFn) =>
@@ -164,6 +193,13 @@ const router = createBrowserRouter([
 ]);
 
 export const AppRouter = () => {
+  useEffect(() => {
+    syncDocumentTitle(router.state.location.pathname);
+    return router.subscribe((state) => {
+      syncDocumentTitle(state.location.pathname);
+    });
+  }, []);
+
   return <RouterProvider router={router} />;
 };
 

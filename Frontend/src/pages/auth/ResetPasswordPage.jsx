@@ -4,6 +4,8 @@ import { CheckCircle2, AlertCircle, ArrowLeft, Loader2, Lock } from "lucide-reac
 import { Input } from "../../shared/components/ui/Input.jsx";
 import { authService } from "../../features/auth/services/auth.service.js";
 import { ROUTES } from "../../shared/constants/routes.js";
+import { AuthBrandFooter } from "../../features/auth/components/AuthBrandFooter.jsx";
+import { BRAND } from "../../shared/constants/branding.js";
 
 /**
  * Presentation Layer: ResetPasswordPage
@@ -58,16 +60,19 @@ export const ResetPasswordPage = () => {
         <div className="mb-6">
           <Link to="/" className="inline-block group focus:outline-none">
             <img
-              src="/CloudAgentra_logo.png"
-              alt="AgentraZira Logo"
+              src={BRAND.AUTH_LOGO_PATH}
+              alt={`${BRAND.COMPANY_NAME} Logo`}
               className="w-14 h-14 object-contain mx-auto mb-3.5 drop-shadow-md group-hover:scale-105 transition-transform"
             />
           </Link>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-primary mb-1">
+            {BRAND.COMPANY_NAME}
+          </p>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Set New Password
           </h1>
           <p className="text-xs text-slate-500 mt-1.5 leading-relaxed max-w-xs mx-auto">
-            Choose a strong, secure new password for your AgentraZira account.
+            Choose a strong, secure new password for your {BRAND.COMPANY_NAME} account.
           </p>
         </div>
 
@@ -158,7 +163,7 @@ export const ResetPasswordPage = () => {
         )}
       </div>
 
-      <div className="w-full h-4" />
+      <AuthBrandFooter className="py-4" />
     </div>
   );
 };

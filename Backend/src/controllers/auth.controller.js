@@ -10,6 +10,7 @@ import authService, { hashRefreshToken } from "../services/auth.service.js";
 import { sendEmail } from "../services/email.service.js";
 import { forgotPasswordTemplate } from "../templates/accountStatus.template.js";
 import { formatAuthResponse } from "../utils/authResponse.util.js";
+import { BRAND } from "../constants/branding.js";
 
 /**
  * @desc    Register a new user
@@ -273,7 +274,8 @@ export const forgotPassword = async (req, res) => {
     const resetUrl = `${config.CLIENT_URL}/reset-password?token=${resetToken}`;
     await sendEmail({
       to: user.email,
-      subject: "Password Reset Request - AgentraZira",
+      fromName: BRAND.COMPANY_NAME,
+      subject: `Password Reset Request - ${BRAND.COMPANY_NAME}`,
       html: forgotPasswordTemplate({ name: user.name, resetUrl }),
     }).catch((err) => console.error("Password reset email delivery error:", err.message));
 

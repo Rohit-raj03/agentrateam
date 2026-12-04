@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import config from "../config/config.js";
+import { BRAND } from "../constants/branding.js";
 
 /**
  * Configure Nodemailer SMTP Transporter
@@ -83,9 +84,16 @@ export const verifyEmailConnection = verifyTransporter;
  * @param {string} options.subject - Email subject line
  * @param {string} options.html - HTML content
  * @param {string} [options.text] - Plain text content fallback
+ * @param {string} [options.fromName] - Display name for the From header (defaults to ZYRA)
  * @returns {Promise<{ success: boolean, messageId: string|null, error: string|null }>}
  */
-export const sendEmail = async ({ to, subject, html, text }) => {
+export const sendEmail = async ({
+  to,
+  subject,
+  html,
+  text,
+  fromName = BRAND.PRODUCT_NAME,
+}) => {
   if (!to) {
     const errorMsg = "Recipient email (to) is required.";
     console.error(`[Email Service Error] ${errorMsg}`);
@@ -109,7 +117,11 @@ export const sendEmail = async ({ to, subject, html, text }) => {
     return { success: false, messageId: null, error: errorMsg };
   }
 
-  const from = `"AgentraZira" <${senderEmail}>`;
+  const safeFromName =
+    String(fromName || BRAND.PRODUCT_NAME)
+      .replace(/[\r\n"]/g, "")
+      .trim() || BRAND.PRODUCT_NAME;
+  const from = `"${safeFromName}" <${senderEmail}>`;
 
   try {
     const info = await transporter.sendMail({

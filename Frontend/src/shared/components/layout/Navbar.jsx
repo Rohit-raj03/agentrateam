@@ -147,12 +147,12 @@ export const Navbar = ({ onToggleSidebar }) => {
 
         <img
           src="/CloudAgentra_logo.png"
-          alt="AgentraZira"
+          alt="ZYRA"
           className="w-9 h-9 object-contain drop-shadow-sm cursor-pointer transition-transform hover:scale-105"
           onClick={() => navigate(ROUTES.DASHBOARD)}
         />
         <span className="font-extrabold text-slate-900 text-lg tracking-tight hidden sm:inline-block">
-          AgentraZira
+          ZYRA
         </span>
       </div>
 

@@ -7,11 +7,13 @@ import {
   hashInvitationToken,
 } from "../utils/invitationToken.js";
 import { sendEmail } from "./email.service.js";
-import invitationTemplate from "../templates/invitation.template.js";
+import invitationTemplate, { escapeHtml } from "../templates/invitation.template.js";
 import {
   accountApprovedTemplate,
   accountRevokedTemplate,
+  renderEmailAttributionFooter,
 } from "../templates/accountStatus.template.js";
+import { BRAND } from "../constants/branding.js";
 import config from "../config/config.js";
 import { generateAccessAndRefreshTokens } from "../utils/generateToken.js";
 import { hashRefreshToken } from "./auth.service.js";
@@ -70,7 +72,7 @@ const dispatchInvitationEmail = async ({ invitation, rawToken, expiryHours }) =>
 
   const emailResult = await sendEmail({
     to: invitation.email,
-    subject: "You're invited to join AgentraZira!",
+    subject: `You're invited to join ${BRAND.PRODUCT_NAME}!`,
     html,
   });
 
@@ -499,7 +501,7 @@ export const revokeInvitation = async ({ id }) => {
   if (invitation.email) {
     await sendEmail({
       to: invitation.email,
-      subject: "Your AgentraZira invitation has been revoked",
+      subject: `Your ${BRAND.PRODUCT_NAME} invitation has been revoked`,
       html: accountRevokedTemplate({
         name: invitation.name,
         clientBaseUrl,
@@ -780,16 +782,17 @@ export const acceptInvitation = async ({
 
     await sendEmail({
       to: targetUser.email,
-      subject: "Welcome to AgentraZira - Invitation Accepted!",
+      subject: `Welcome to ${BRAND.PRODUCT_NAME} - Invitation Accepted!`,
       html: `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px;">
-          <h2>Welcome to AgentraZira, ${targetUser.name}!</h2>
+          <h2>Welcome to ${escapeHtml(BRAND.PRODUCT_NAME)}, ${escapeHtml(targetUser.name || "there")}!</h2>
           <p>Your invitation has been successfully accepted and your workspace account is now <strong>ACTIVE</strong>.</p>
           <p>You can now access your projects, tasks, and collaborate with your team:</p>
           <div style="margin: 24px 0;">
-            <a href="${clientBaseUrl}/dashboard" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block;">Go to Dashboard</a>
+            <a href="${escapeHtml(clientBaseUrl)}/dashboard" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block;">Go to Dashboard</a>
           </div>
           <p style="color: #64748b; font-size: 14px;">If you have any questions, please reach out to your team administrator.</p>
+          ${renderEmailAttributionFooter({ isAuth: false })}
         </div>
       `,
     }).catch((err) =>
@@ -871,7 +874,7 @@ export const updateInvitationStatus = async ({ id, status, adminUser }) => {
 
   await sendEmail({
     to: invitation.email,
-    subject: "Your AgentraZira invitation has been approved and activated!",
+    subject: `Your ${BRAND.PRODUCT_NAME} invitation has been approved and activated!`,
     html: accountApprovedTemplate({
       name: invitation.name,
       loginUrl,

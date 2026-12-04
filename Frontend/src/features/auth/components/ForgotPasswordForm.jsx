@@ -209,7 +209,7 @@ export const ForgotPasswordForm = () => {
             type="email"
             autoFocus
             disabled={status === "loading"}
-            placeholder="e.g. alex@agentrazira.io"
+            placeholder="e.g. alex@cloudagentra.com"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);

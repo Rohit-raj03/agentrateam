@@ -1,3 +1,5 @@
+import { BRAND } from "../constants/branding.js";
+
 /**
  * Escape HTML special characters to prevent HTML injection attacks
  */
@@ -11,8 +13,11 @@ export const escapeHtml = (unsafe) => {
     .replace(/'/g, "&#39;");
 };
 
+const DEFAULT_LOGO_URL =
+  "https://ik.imagekit.io/oyscf1yk1/logo's/CloudAgentaLogo.png?updatedAt=1795424167269";
+
 /**
- * Generate branded HTML invitation email template matching AgentraZira theme
+ * Generate branded HTML invitation email template matching ZYRA theme
  * @param {Object} options
  * @param {string} options.name - Invitee full name
  * @param {string} [options.jobTitle] - Assigned job title
@@ -20,8 +25,8 @@ export const escapeHtml = (unsafe) => {
  * @param {string} [options.jobProfile] - Assigned job profile
  * @param {string} options.role - System role (e.g. member, manager)
  * @param {string} options.invitationUrl - Full URL with secure token
- * @param {string} [options.companyName] - Organization name (default: AgentraZira)
- * @param {string} [options.logoUrl] - Trusted logo image HTTPS URL
+ * @param {string} [options.companyName] - Product/Workspace display name (default: ZYRA)
+ * @param {string} [options.logoUrl] - Trusted HTTPS/HTTP logo image URL (defaults to existing logo)
  * @param {number} [options.expiresHours] - Expiry window in hours (default: 48)
  * @returns {string} Safe HTML string
  */
@@ -32,8 +37,8 @@ export const invitationTemplate = ({
   jobProfile,
   role,
   invitationUrl,
-  companyName = "AgentraZira",
-  logoUrl = "https://ik.imagekit.io/oyscf1yk1/logo's/CloudAgentaLogo.png?updatedAt=1795424167269",
+  companyName = BRAND.PRODUCT_NAME,
+  logoUrl = DEFAULT_LOGO_URL,
   expiresHours = 48,
 }) => {
   const safeName = escapeHtml(name || "Colleague");
@@ -43,7 +48,7 @@ export const invitationTemplate = ({
   const safeRole = escapeHtml(
     role ? role.charAt(0).toUpperCase() + role.slice(1) : "Member",
   );
-  const safeCompanyName = escapeHtml(companyName);
+  const safeCompanyName = escapeHtml(companyName || BRAND.PRODUCT_NAME);
   const safeExpiry = escapeHtml(expiresHours);
 
   // Fail-closed URL validation (only http/https allowed)
@@ -57,20 +62,25 @@ export const invitationTemplate = ({
     safeUrl = "#";
   }
 
-  // Validate trusted HTTPS/HTTP logo URL
-  const DEFAULT_LOGO_URL =
-    "https://ik.imagekit.io/oyscf1yk1/logo's/CloudAgentaLogo.png?updatedAt=1795424167269";
+  // Validate HTTPS/HTTP logo URL while preserving safe default logo
   let safeLogoUrl = DEFAULT_LOGO_URL;
   if (logoUrl && logoUrl !== DEFAULT_LOGO_URL) {
     try {
       const parsedLogo = new URL(logoUrl);
       if (parsedLogo.protocol === "https:" || parsedLogo.protocol === "http:") {
-        safeLogoUrl = escapeHtml(parsedLogo.toString());
+        safeLogoUrl = parsedLogo
+          .toString()
+          .replace(/&/g, "&amp;")
+          .replace(/"/g, "&quot;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
       }
     } catch {
       safeLogoUrl = DEFAULT_LOGO_URL;
     }
   }
+
+  const brandBadgeMarkup = `<img src="${safeLogoUrl}" alt="${safeCompanyName} Logo" width="48" height="48" style="display: block; margin: 0 auto 14px auto; border-radius: 12px; object-fit: contain; max-width: 48px; max-height: 48px;" />`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -93,7 +103,7 @@ export const invitationTemplate = ({
           <!-- Header Banner with Company Logo -->
           <tr>
             <td style="padding: 36px 36px 24px 36px; text-align: center; border-bottom: 1px solid #f1f5f9; background: linear-gradient(180deg, #eef2ff 0%, #ffffff 100%);">
-              <img src="${safeLogoUrl}" alt="${safeCompanyName} Logo" width="48" height="48" style="display: block; margin: 0 auto 14px auto; border-radius: 12px; object-fit: contain; max-width: 48px; max-height: 48px;" />
+              ${brandBadgeMarkup}
               <div>
                 <span style="font-size: 17px; font-weight: 700; color: #4361ee; letter-spacing: -0.3px;">${safeCompanyName}</span>
               </div>
@@ -161,8 +171,11 @@ export const invitationTemplate = ({
               <p style="margin: 0; font-size: 12px; color: #94a3b8;">
                 If you were not expecting this invitation, you can safely ignore this email.
               </p>
-              <p style="margin: 6px 0 0 0; font-size: 12px; color: #cbd5e1; font-weight: 500;">
-                &copy; ${new Date().getFullYear()} ${safeCompanyName}. All rights reserved.
+              <p style="margin: 8px 0 0 0; font-size: 11px; color: #94a3b8; font-weight: 500;">
+                ${escapeHtml(BRAND.PRODUCT_NAME)} is a product by <a href="${escapeHtml(BRAND.COMPANY_URL)}" style="color: #64748b; text-decoration: none; font-weight: 600;">${escapeHtml(BRAND.COMPANY_NAME)}</a>.
+              </p>
+              <p style="margin: 4px 0 0 0; font-size: 12px; color: #cbd5e1; font-weight: 500;">
+                &copy; ${new Date().getFullYear()} ${escapeHtml(BRAND.COPYRIGHT_OWNER)}. All rights reserved.
               </p>
             </td>
           </tr>

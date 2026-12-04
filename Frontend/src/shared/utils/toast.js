@@ -17,7 +17,7 @@ export const extractErrorMessage = (err, fallback = 'Something went wrong.') => 
 };
 
 /**
- * AgentraZira Unified Toast Notification Utility
+ * ZYRA Unified Toast Notification Utility
  * Follows minimal & modern SaaS design principles.
  */
 export const showToast = {

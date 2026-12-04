@@ -29,7 +29,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
 
   // Remember collapsed preference across reloads
   const [isCollapsed, setIsCollapsed] = useState(() =>
-    Boolean(storage.get("agentrazira_sidebar_collapsed", false))
+    Boolean(storage.get("agentrazira_sidebar_collapsed", false)),
   );
 
   const [activeTooltip, setActiveTooltip] = useState(null);
@@ -90,11 +90,11 @@ export const Sidebar = ({ isOpen, onClose }) => {
               >
                 <img
                   src="/CloudAgentra_logo.png"
-                  alt="AgentraZira"
+                  alt="ZYRA"
                   className="w-9 h-9 object-contain shrink-0 drop-shadow-xs transition-transform group-hover:scale-105"
                 />
                 <span className="font-extrabold text-slate-900 text-lg tracking-tight truncate">
-                  AgentraZira
+                  Zyra
                 </span>
               </div>
               <button
@@ -199,11 +199,11 @@ export const Sidebar = ({ isOpen, onClose }) => {
             <div
               onClick={() => navigate(ROUTES.DASHBOARD)}
               className="flex items-center justify-center cursor-pointer group py-1"
-              title="AgentraZira"
+              title="ZYRA"
             >
               <img
                 src="/CloudAgentra_logo.png"
-                alt="AgentraZira"
+                alt="ZYRA"
                 className="w-9 h-9 object-contain drop-shadow-xs transition-transform group-hover:scale-105"
               />
             </div>
@@ -214,12 +214,17 @@ export const Sidebar = ({ isOpen, onClose }) => {
             >
               <img
                 src="/CloudAgentra_logo.png"
-                alt="AgentraZira"
+                alt="ZYRA"
                 className="w-9 h-9 object-contain shrink-0 drop-shadow-xs transition-transform group-hover:scale-105"
               />
-              <span className="font-extrabold text-slate-900 text-lg tracking-tight truncate">
-                AgentraZira
-              </span>
+              <div className="min-w-0">
+                <span className="block font-extrabold text-slate-900 text-lg tracking-tight truncate leading-tight">
+                  Zyra
+                </span>
+                <span className="block text-[10px] font-medium text-slate-400 truncate leading-tight">
+                  A product by CloudAgentra
+                </span>
+              </div>
             </div>
           )}
 

@@ -1,0 +1,16 @@
+{
+  "name": "ZYRA",
+  "short_name": "ZYRA",
+  "description": "ZYRA — Modern project management, task tracking, and team collaboration workspace. A product by CloudAgentra.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F7FE",
+  "theme_color": "#4361EE",
+  "icons": [
+    {
+      "src": "/CloudAgentra_logo.png",
+      "sizes": "any",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
-# 🚀 AgentraZira — Enterprise Task & Collaboration Platform
+# 🚀 ZYRA — Project & Team Workspace (by CloudAgentra)
 
 > **Full-Stack Architectural & Implementation Guidebook**  
+> **Product:** ZYRA (`https://zyra.cloudagentra.com/`) | **Parent Company & Auth Identity:** CloudAgentra (`https://cloudagentra.com/`)  
 > _Engineered for Developers, Technical Leads, and AI Autonomous Agents._  
 > **Status:** Production Ready | **Frontend:** React 19 + Vite + Tailwind CSS v4 | **Backend:** Express + Node.js + MongoDB + ImageKit
 
@@ -8,7 +9,7 @@
 
 ## 🧭 Executive Summary & Core Mission
 
-**AgentraZira** is a high-performance, full-stack enterprise project management and team collaboration web application. It synthesizes the fluid, keyboard-friendly speed of **Linear**, the structured clarity and context of **Notion**, and the governance, security, and granular Role-Based Access Control (RBAC) of **Jira**.
+**ZYRA** (developed and owned by **CloudAgentra**) is a high-performance, full-stack enterprise project management and team collaboration web application. Authentication experiences use **CloudAgentra** branding (`Powered by CloudAgentra`), while all post-authentication product workflows operate under **ZYRA** (`ZYRA — A product by CloudAgentra`). It synthesizes the fluid, keyboard-friendly speed of **Linear**, the structured clarity and context of **Notion**, and the governance, security, and granular Role-Based Access Control (RBAC) of **Jira**.
 
 The application is built on a **fully decoupled monorepo architecture** featuring:
 

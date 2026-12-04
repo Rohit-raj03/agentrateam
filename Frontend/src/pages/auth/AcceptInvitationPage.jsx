@@ -16,7 +16,9 @@ import { Button } from "../../shared/components/ui/Button.jsx";
 import { showToast } from "../../shared/utils/toast.js";
 import { ROUTES } from "../../shared/constants/routes.js";
 import { GoogleLoginButton } from "../../features/auth/components/GoogleLoginButton.jsx";
+import { AuthBrandFooter } from "../../features/auth/components/AuthBrandFooter.jsx";
 import { loginSuccess } from "../../features/auth/store/authSlice.js";
+import { BRAND } from "../../shared/constants/branding.js";
 
 /**
  * Presentation Layer: AcceptInvitationPage
@@ -186,18 +188,18 @@ export const AcceptInvitationPage = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      {/* Brand Header */}
+      {/* Brand Header (CloudAgentra Auth Identity onboarding into ZYRA) */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center mb-6">
         <img
-          src="/CloudAgentra_logo.png"
-          alt="AgentraZira Logo"
+          src={BRAND.AUTH_LOGO_PATH}
+          alt={`${BRAND.COMPANY_NAME} Logo`}
           className="w-14 h-14 object-contain mx-auto mb-3 drop-shadow-md"
         />
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          AgentraZira
+          {BRAND.COMPANY_NAME}
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Complete your onboarding &amp; join your team
+          Complete your onboarding &amp; join your {BRAND.PRODUCT_NAME} workspace
         </p>
       </div>
 
@@ -387,6 +389,8 @@ export const AcceptInvitationPage = () => {
           )}
         </div>
       </div>
+
+      <AuthBrandFooter className="mx-auto pt-6" />
     </div>
   );
 };
