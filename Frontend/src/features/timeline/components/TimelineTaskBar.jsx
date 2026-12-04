@@ -28,7 +28,7 @@ export const TimelineTaskBar = ({
       ? Math.round((completedSubtasks / subtasks.length) * 100)
       : isCompleted
       ? 100
-      : 30;
+      : 0;
 
   // Primary assignee
   const assignees = Array.isArray(task.assignees) && task.assignees.length > 0

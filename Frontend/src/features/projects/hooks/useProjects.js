@@ -181,9 +181,7 @@ export function useProjects(options = {}) {
   const handleUpdateProject = async (id, data, options = {}) => {
     if (options.silent) {
       try {
-        if (!String(id).startsWith("p-")) {
-          await projectService.updateProject(id, data);
-        }
+        await projectService.updateProject(id, data);
       } catch (err) {
         console.warn("Could not sync project update:", err.message);
       }
@@ -192,11 +190,8 @@ export function useProjects(options = {}) {
     }
 
     const updatePromise = (async () => {
-      let updated = { id, ...data };
-      if (!String(id).startsWith("p-")) {
-        const res = await projectService.updateProject(id, data);
-        updated = res?.project || res?.data || { id, ...data };
-      }
+      const res = await projectService.updateProject(id, data);
+      const updated = res?.project || res?.data || { id, ...data };
       dispatch(updateProjectAction(updated));
       return updated;
     })();
@@ -210,9 +205,7 @@ export function useProjects(options = {}) {
 
   const handleDeleteProject = async (id, reason) => {
     const deletePromise = (async () => {
-      if (!String(id).startsWith("p-")) {
-        await projectService.deleteProject(id, reason);
-      }
+      await projectService.deleteProject(id, reason);
       dispatch(deleteProjectAction(id));
       return true;
     })();

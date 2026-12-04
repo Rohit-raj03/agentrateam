@@ -25,7 +25,7 @@ export const InviteMember = ({ onInvite, onCancel }) => {
       <Input
         label="Member Email"
         type="email"
-        placeholder="colleague@agentrazira.io"
+        placeholder="colleague@cloudagentra.com"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         required

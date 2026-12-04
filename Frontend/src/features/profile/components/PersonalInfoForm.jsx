@@ -16,24 +16,26 @@ import {
   getJobTitles,
 } from "../../admin/constants/departments.js";
 
+const getTimezoneOptions = (currentTz) => {
+  let zones = [];
+  try {
+    if (typeof Intl !== "undefined" && typeof Intl.supportedValuesOf === "function") {
+      zones = Intl.supportedValuesOf("timeZone");
+    }
+  } catch {
+    zones = [];
+  }
+  const base = zones.length > 0 ? zones : ["UTC"];
+  return currentTz && !base.includes(currentTz) ? [currentTz, ...base] : base;
+};
+
 /**
  * Feature Component: PersonalInfoForm
  * Layer: features/profile/components/
  * Responsibility: Renders editable input fields for personal information (Name, Username, Email, Phone, Department, Job Title, Bio, Location, Time Zone).
  */
 export const PersonalInfoForm = ({ formData, errors, onChange }) => {
-  const timezones = [
-    "UTC (GMT+0:00)",
-    "America/Los_Angeles (GMT-7:00)",
-    "America/New_York (GMT-4:00)",
-    "Europe/London (GMT+1:00)",
-    "Europe/Berlin (GMT+2:00)",
-    "Asia/Dubai (GMT+4:00)",
-    "Asia/Kolkata (GMT+5:30)",
-    "Asia/Singapore (GMT+8:00)",
-    "Asia/Tokyo (GMT+9:00)",
-    "Australia/Sydney (GMT+10:00)",
-  ];
+  const timezones = getTimezoneOptions(formData.timezone);
 
   const currentJobTitles = getJobTitles(formData.department);
   const hasCustomJobTitle =
@@ -138,7 +140,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.email}
               readOnly
               disabled
-              placeholder="you@agentrazira.io"
+              placeholder="you@cloudagentra.com"
               className="w-full pl-10 pr-4 py-2.5 bg-slate-100 text-xs font-semibold text-slate-500 rounded-2xl border border-slate-200/80 cursor-not-allowed"
             />
           </div>

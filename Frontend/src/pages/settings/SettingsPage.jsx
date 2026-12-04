@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { useDispatch } from "react-redux";
 import { PageHeader } from "../../shared/components/layout/PageHeader.jsx";
 import { Card } from "../../shared/components/ui/Card.jsx";
 import { Button } from "../../shared/components/ui/Button.jsx";
@@ -7,7 +8,8 @@ import { Avatar } from "../../shared/components/ui/Avatar.jsx";
 
 import { ROUTES } from "../../shared/constants/routes.js";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
-import { storage } from "../../shared/utils/localStorage.js";
+import { updateUserProfile } from "../../features/auth/store/authSlice.js";
+import { apiClient } from "../../shared/api/apiClient.js";
 import { showToast } from "../../shared/utils/toast.js";
 import {
   User,
@@ -32,27 +34,60 @@ const DEFAULT_NOTIFICATIONS = {
 /**
  * Presentation Layer: SettingsPage
  * Layer: pages/settings/
- * Responsibility: Workspace and system settings hub with direct links to Profile Settings, security options, notification controls, and appearance.
+ * Responsibility: Workspace and system settings hub with direct links to Profile Settings, security options, server-backed notification controls, and appearance.
  */
 export const SettingsPage = () => {
   const { user } = useAuth();
+  const dispatch = useDispatch();
 
-  const [notifications, setNotifications] = useState(() =>
-    storage.get("user_settings_notifications", DEFAULT_NOTIFICATIONS)
-  );
+  const [notifications, setNotifications] = useState(() => ({
+    ...DEFAULT_NOTIFICATIONS,
+    ...(user?.notificationPreferences || {}),
+  }));
 
   const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    apiClient
+      .get("/users/profile")
+      .then((res) => {
+        if (!mounted) return;
+        const prefs = res?.user?.notificationPreferences;
+        if (prefs && typeof prefs === "object") {
+          setNotifications((prev) => ({ ...prev, ...prefs }));
+          dispatch(updateUserProfile({ notificationPreferences: prefs }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [dispatch]);
 
   const handleToggle = (key) => {
     setNotifications((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    storage.set("user_settings_notifications", notifications);
-    setSavedNotice(true);
-    showToast.success("Workspace preferences saved successfully.");
-    setTimeout(() => setSavedNotice(false), 3000);
+    try {
+      const res = await apiClient.put("/users/profile", {
+        notificationPreferences: notifications,
+      });
+      if (res?.user?.notificationPreferences) {
+        dispatch(
+          updateUserProfile({
+            notificationPreferences: res.user.notificationPreferences,
+          })
+        );
+      }
+      setSavedNotice(true);
+      showToast.success("Workspace preferences saved to server.");
+      setTimeout(() => setSavedNotice(false), 3000);
+    } catch (err) {
+      showToast.error(err, "Failed to save notification preferences.");
+    }
   };
 
   const displayName = user?.name || "Team Member";
@@ -183,7 +218,7 @@ export const SettingsPage = () => {
                 Notification Preferences
               </h3>
               <p className="text-xs text-slate-400">
-                Choose when and how AgentraZira notifies you of activity.
+                Choose when and how ZYRA notifies you of activity.
               </p>
             </div>
           </div>
@@ -258,7 +293,10 @@ export const SettingsPage = () => {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
+          <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-[11px] text-slate-400 font-medium">
+              ZYRA — A product by CloudAgentra &middot; &copy; {new Date().getFullYear()} CloudAgentra
+            </p>
             <Button
               type="submit"
               className="bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-2xl shadow-md shadow-indigo-200"

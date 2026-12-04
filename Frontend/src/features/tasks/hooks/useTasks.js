@@ -124,9 +124,7 @@ export function useTasks(options = {}) {
     // Silent updates (e.g. subtask toggle) don't trigger intrusive notifications
     if (options.silent) {
       try {
-        if (!String(taskId).startsWith("t-")) {
-          await taskService.updateTask(taskId, taskData);
-        }
+        await taskService.updateTask(taskId, taskData);
       } catch (err) {
         console.warn("Could not persist silent task update:", err.message);
       }
@@ -135,11 +133,8 @@ export function useTasks(options = {}) {
     }
 
     const updatePromise = (async () => {
-      let updated = taskData;
-      if (!String(taskId).startsWith("t-")) {
-        const res = await taskService.updateTask(taskId, taskData);
-        updated = res?.task || res?.data || taskData;
-      }
+      const res = await taskService.updateTask(taskId, taskData);
+      const updated = res?.task || res?.data || taskData;
       dispatch(updateTaskAction(updated));
       return updated;
     })();
@@ -153,9 +148,7 @@ export function useTasks(options = {}) {
 
   const handleDeleteTask = async (id, reason) => {
     const deletePromise = (async () => {
-      if (!String(id).startsWith("t-")) {
-        await taskService.deleteTask(id, reason);
-      }
+      await taskService.deleteTask(id, reason);
       dispatch(deleteTaskAction(id));
       return true;
     })();

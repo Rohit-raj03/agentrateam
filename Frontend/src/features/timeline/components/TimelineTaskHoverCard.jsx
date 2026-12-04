@@ -91,7 +91,7 @@ export const TimelineTaskHoverCard = ({
       ? Math.round((completedSubtasks / subtasks.length) * 100)
       : task.status === "COMPLETED" || task.status === "Done"
       ? 100
-      : 30;
+      : 0;
 
   // Assignees list
   const assignees = Array.isArray(task.assignees) && task.assignees.length > 0

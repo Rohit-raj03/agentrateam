@@ -53,14 +53,16 @@ export function useTeam(options = {}) {
             id: u._id || u.id,
             _id: u._id || u.id,
             name: u.name,
-            username: u.username || (u.email ? u.email.split("@")[0] : ""),
+            username: u.username || "",
             email: u.email,
             role: u.role || "member",
             jobTitle: u.jobTitle || "Team Member",
             responsibility: u.responsibility || "",
+            timezone: u.timezone || "",
             avatar: u.avatar || null,
-            status: u.isActive !== false ? "online" : "offline",
-            department: u.department || "engineering",
+            status: u.isActive !== false ? "active" : "inactive",
+            lastActive: u.lastActive || null,
+            department: u.department || "",
           }));
 
           sharedMembersList = mappedUsers;
@@ -97,26 +99,11 @@ export function useTeam(options = {}) {
     try {
       const res = await teamService.inviteMember(newMember);
       const invited = res?.user || res?.data;
-      if (invited) {
-        const mapped = {
-          id: invited._id || invited.id || `invited-${Date.now()}`,
-          _id: invited._id || invited.id,
-          name: invited.name || newMember.name,
-          username:
-            invited.username ||
-            (invited.email ? invited.email.split("@")[0] : ""),
-          email: invited.email,
-          role: invited.role || "Member",
-          avatar: invited.avatar || null,
-          status: "online",
-          department: "Engineering",
-        };
-        sharedMembersList = [mapped, ...sharedMembersList];
-        notifyListeners();
-        showToast.success(`Invitation sent to ${invited.email || newMember.email}`);
-        return mapped;
-      }
-      return res;
+      showToast.success(
+        res?.message || `Invitation sent to ${invited?.email || newMember.email}`
+      );
+      await fetchLiveUsers(true).catch(() => {});
+      return invited || res;
     } catch (err) {
       showToast.error(err, "Failed to invite team member");
       throw err;

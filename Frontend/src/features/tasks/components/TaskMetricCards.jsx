@@ -11,6 +11,30 @@ import {
 import { formatDateForInput } from "../../../shared/utils/formatDate.js";
 
 /**
+ * Build smooth SVG area/line paths dynamically from a server numeric trend series.
+ */
+const buildSparklinePaths = (series = []) => {
+  const values = Array.isArray(series) && series.length >= 2 ? series : [0, 0, 0, 0, 0, 0, 0];
+  const width = 130;
+  const maxVal = Math.max(1, ...values);
+  const stepX = width / (values.length - 1);
+
+  const coords = values.map((val, idx) => {
+    const x = Math.round(idx * stepX * 10) / 10;
+    const normalized = (Number(val) || 0) / maxVal;
+    const y = Math.round((36 - normalized * 28) * 10) / 10;
+    return [x, y];
+  });
+
+  const line = coords
+    .map(([x, y], idx) => `${idx === 0 ? "M" : "L"} ${x} ${y}`)
+    .join(" ");
+  const area = `${line} L ${width} 45 L 0 45 Z`;
+
+  return { line, area };
+};
+
+/**
  * Feature Component: TaskMetricCards
  * Displays strictly personal KPI metrics for the authenticated user
  * (regardless of whether the user's system role is admin, manager, or member).
@@ -48,6 +72,10 @@ export const TaskMetricCards = ({ summary = null }) => {
       return s === "ACTIVE" || s === "IN_PROGRESS" || s === "PLANNING";
     }).length;
 
+  const completedSpark = buildSparklinePaths(summary?.trends?.completedTrend);
+  const activeSpark = buildSparklinePaths(summary?.trends?.activeTrend);
+  const projectsSpark = buildSparklinePaths(summary?.trends?.projectsTrend);
+
   const metrics = [
     {
       id: "task-completed",
@@ -61,10 +89,8 @@ export const TaskMetricCards = ({ summary = null }) => {
       icon: Star,
       strokeColor: "#7064F6",
       fillColor: "rgba(112, 100, 246, 0.08)",
-      sparklinePoints:
-        "M 0 35 C 15 32, 25 36, 40 22 C 55 10, 65 30, 80 18 C 95 6, 110 22, 130 12 L 130 45 L 0 45 Z",
-      sparklineLine:
-        "M 0 35 C 15 32, 25 36, 40 22 C 55 10, 65 30, 80 18 C 95 6, 110 22, 130 12",
+      sparklinePoints: completedSpark.area,
+      sparklineLine: completedSpark.line,
     },
     {
       id: "new-task",
@@ -81,10 +107,8 @@ export const TaskMetricCards = ({ summary = null }) => {
       icon: FileText,
       strokeColor: "#00C2FF",
       fillColor: "rgba(0, 194, 255, 0.08)",
-      sparklinePoints:
-        "M 0 30 C 15 32, 30 18, 45 28 C 60 36, 75 12, 90 20 C 105 28, 115 14, 130 8 L 130 45 L 0 45 Z",
-      sparklineLine:
-        "M 0 30 C 15 32, 30 18, 45 28 C 60 36, 75 12, 90 20 C 105 28, 115 14, 130 8",
+      sparklinePoints: activeSpark.area,
+      sparklineLine: activeSpark.line,
     },
     {
       id: "project-done",
@@ -95,10 +119,8 @@ export const TaskMetricCards = ({ summary = null }) => {
       icon: ClipboardCheck,
       strokeColor: "#FF7675",
       fillColor: "rgba(255, 118, 117, 0.08)",
-      sparklinePoints:
-        "M 0 32 C 15 30, 30 35, 45 22 C 60 10, 75 28, 90 14 C 105 4, 120 18, 130 10 L 130 45 L 0 45 Z",
-      sparklineLine:
-        "M 0 32 C 15 30, 30 35, 45 22 C 60 10, 75 28, 90 14 C 105 4, 120 18, 130 10",
+      sparklinePoints: projectsSpark.area,
+      sparklineLine: projectsSpark.line,
     },
   ];
 

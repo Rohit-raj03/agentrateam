@@ -1,14 +1,11 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { storage } from "../../../shared/utils/localStorage.js";
 import { normalizeMemberRoles, resolveMemberId } from "../../../shared/utils/projectHelpers.js";
 import { logout } from "../../auth/store/authSlice.js";
-
-const initialProjects = storage.get("agentrazira", []);
 
 const projectSlice = createSlice({
   name: "projects",
   initialState: {
-    projects: Array.isArray(initialProjects) ? initialProjects : [],
+    projects: [],
     filter: "ALL",
     search: "",
     loading: false,
@@ -16,16 +13,7 @@ const projectSlice = createSlice({
   },
   reducers: {
     setProjects(state, action) {
-      const serverProjects = action.payload || [];
-      // Preserve any locally created projects (e.g. p-*) that haven't synced to server yet
-      const localProjects = (state.projects || []).filter(
-        (lp) =>
-          typeof (lp.id || lp._id) === "string" &&
-          (lp.id || lp._id).startsWith("p-") &&
-          !serverProjects.some((sp) => (sp.id || sp._id) === (lp.id || lp._id)),
-      );
-      state.projects = [...localProjects, ...serverProjects];
-      storage.set("agentrazira", state.projects);
+      state.projects = Array.isArray(action.payload) ? action.payload : [];
       state.loading = false;
       state.error = null;
     },
@@ -38,10 +26,12 @@ const projectSlice = createSlice({
     },
     addProject(state, action) {
       const p = action.payload;
+      const projectId = p.id || p._id;
+      if (!projectId) return;
       const newProject = {
         ...p,
-        id: p.id || p._id || `p-${Date.now()}`,
-        _id: p._id || p.id,
+        id: projectId,
+        _id: p._id || projectId,
         members: p.members || [],
         createdAt: p.createdAt || new Date().toISOString(),
       };
@@ -53,7 +43,6 @@ const projectSlice = createSlice({
       } else {
         state.projects[existsIndex] = newProject;
       }
-      storage.set("agentrazira", state.projects);
     },
     updateProject(state, action) {
       const updated = action.payload;
@@ -63,7 +52,6 @@ const projectSlice = createSlice({
       );
       if (idx !== -1) {
         state.projects[idx] = { ...state.projects[idx], ...updated };
-        storage.set("agentrazira", state.projects);
       }
     },
     deleteProject(state, action) {
@@ -71,7 +59,6 @@ const projectSlice = createSlice({
       state.projects = state.projects.filter(
         (p) => p.id !== id && p._id !== id,
       );
-      storage.set("agentrazira", state.projects);
     },
     tagMemberToProject(state, action) {
       const {
@@ -103,7 +90,6 @@ const projectSlice = createSlice({
             projectRoles: rawTags,
             tags: rawTags,
           });
-          storage.set("agentrazira", state.projects);
         }
       }
     },
@@ -116,7 +102,6 @@ const projectSlice = createSlice({
         project.members = project.members.filter(
           (m) => resolveMemberId(m) !== memberId,
         );
-        storage.set("agentrazira", state.projects);
       }
     },
     updateMemberRoleInProject(state, action) {
@@ -140,7 +125,6 @@ const projectSlice = createSlice({
             mem.tags = action.payload.tags;
             mem.projectRoles = action.payload.tags;
           }
-          storage.set("agentrazira", state.projects);
         }
       }
     },
@@ -153,7 +137,6 @@ const projectSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addCase(logout, () => {
-      storage.remove("agentrazira");
       return {
         projects: [],
         filter: "ALL",

@@ -15,6 +15,7 @@ export const MemberCard = ({ member }) => {
       <div className="text-right">
         <Badge
           variant={
+            (member.status || '').toLowerCase() === 'active' ||
             (member.status || '').toLowerCase() === 'online'
               ? 'success'
               : 'default'
@@ -22,7 +23,7 @@ export const MemberCard = ({ member }) => {
         >
           {member.jobTitle || member.role}
         </Badge>
-        <p className="text-[11px] text-slate-400 mt-1 capitalize">{member.status}</p>
+        <p className="text-[11px] text-slate-400 mt-1 capitalize">{member.status || 'active'}</p>
       </div>
     </div>
   );

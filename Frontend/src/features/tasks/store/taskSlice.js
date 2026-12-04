@@ -30,10 +30,12 @@ const taskSlice = createSlice({
     },
     addTask(state, action) {
       const t = action.payload;
+      const taskId = t.id || t._id;
+      if (!taskId) return;
       const newTask = {
         ...t,
-        id: t.id || t._id || `t-${Date.now()}`,
-        _id: t._id || t.id || `t-${Date.now()}`,
+        id: taskId,
+        _id: t._id || taskId,
         status: t.status || TASK_STATUS.TODO,
         priority: t.priority || TASK_PRIORITY.MEDIUM,
         createdAt: t.createdAt || new Date().toISOString(),

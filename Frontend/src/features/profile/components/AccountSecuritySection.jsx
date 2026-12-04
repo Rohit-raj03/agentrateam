@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Card } from "../../../shared/components/ui/Card.jsx";
 import { Badge } from "../../../shared/components/ui/Badge.jsx";
 import { PasswordChangeModal } from "./PasswordChangeModal.jsx";
+import { useAuth } from "../../auth/hooks/useAuth.js";
 import {
   CheckCircle2,
   Shield,
@@ -21,6 +22,7 @@ export const AccountSecuritySection = ({
   twoFactorEnabled,
   onToggle2FA,
 }) => {
+  const { user } = useAuth();
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [passwordUpdatedNotice, setPasswordUpdatedNotice] = useState(false);
 
@@ -99,7 +101,11 @@ export const AccountSecuritySection = ({
                 ••••••••••••••••
               </p>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Last updated 3 months ago.
+                {user?.passwordChangedAt
+                  ? `Last updated ${new Date(user.passwordChangedAt).toLocaleDateString()}`
+                  : user?.googleId
+                  ? "Authenticated with Google Sign-In"
+                  : "Set during initial account activation"}
               </p>
             </div>
           </div>

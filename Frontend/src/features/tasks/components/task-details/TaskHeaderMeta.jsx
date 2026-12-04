@@ -143,7 +143,7 @@ export const TaskHeaderMeta = ({
             Estimated Time
           </span>
           <span className="font-semibold text-primary mt-0.5 block">
-            {task.estimatedTime || "8h"}
+            {task.estimatedTime || "Not specified"}
           </span>
         </div>
       </div>
