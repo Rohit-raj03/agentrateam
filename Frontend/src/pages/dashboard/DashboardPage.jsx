@@ -7,6 +7,7 @@ import { MessagesWidget } from "../../features/dashboard/components/MessagesWidg
 import { NewTaskWidget } from "../../features/dashboard/components/NewTaskWidget.jsx";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
 import { usePersonalDashboard } from "../../features/dashboard/hooks/usePersonalDashboard.js";
+import { useDynamicGreeting } from "../../shared/hooks/useDynamicGreeting.js";
 
 /**
  * Presentation Layer: DashboardPage
@@ -17,6 +18,7 @@ import { usePersonalDashboard } from "../../features/dashboard/hooks/usePersonal
 export const DashboardPage = () => {
   const { user } = useAuth();
   const { dashboardData, loading: dashboardLoading } = usePersonalDashboard();
+  const greeting = useDynamicGreeting();
 
   const firstName = (user?.name || user?.username || "there").split(" ")[0];
 
@@ -26,7 +28,7 @@ export const DashboardPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-6 py-4 rounded-3xl border border-slate-100/90 shadow-2xs">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-            Welcome back, {firstName}
+            {greeting}, {firstName}
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
             Your personal workspace — showing your projects, assigned tasks, deadlines, and activity.
