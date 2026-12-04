@@ -70,12 +70,14 @@ export const AdminDashboardPage = () => {
     activityLogs,
     metrics,
     managerDashboard,
-    showToast,
+    orgSettings,
     addUser,
     updateUser,
     toggleUserStatus,
     removeUser,
     updatePermission,
+    updateOrgSettings,
+    exportWorkspace,
     deleteProject,
     updateAdminTask,
     deleteTask,
@@ -219,6 +221,8 @@ export const AdminDashboardPage = () => {
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
           overdueCount={effectiveOverdueCount}
+          usersCount={metrics?.totalUsers ?? users.length}
+          orgName={orgSettings?.orgName}
           userRole={userRole}
         />
       </div>
@@ -244,6 +248,8 @@ export const AdminDashboardPage = () => {
                 setIsMobileSidebarOpen(false);
               }}
               overdueCount={effectiveOverdueCount}
+              usersCount={metrics?.totalUsers ?? users.length}
+              orgName={orgSettings?.orgName}
               userRole={userRole}
             />
           </div>
@@ -623,15 +629,9 @@ export const AdminDashboardPage = () => {
               {activeTab === "settings" && !isManager && (
                 <div className="max-w-7xl mx-auto">
                   <AdminOrgSettings
-                    onSaveSettings={(data) => {
-                      addLog(
-                        actorName,
-                        "updated organization settings",
-                        data.orgName,
-                        "Settings"
-                      );
-                      showToast("Organization settings updated.");
-                    }}
+                    initialSettings={orgSettings}
+                    onSaveSettings={updateOrgSettings}
+                    onExportWorkspace={exportWorkspace}
                   />
                 </div>
               )}

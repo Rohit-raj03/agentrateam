@@ -110,27 +110,30 @@ export const AdminProjectManagement = ({
 
         <div className="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold">
           {["ALL", "ACTIVE", "IN_PROGRESS", "PLANNING", "ON_HOLD", "COMPLETED", "ARCHIVED"].map(
-            (st) => (
-              <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap ${
-                  statusFilter === st
-                    ? "bg-primary text-white shadow-xs"
-                    : "bg-slate-100 hover:bg-slate-200 text-slate-600"
-                }`}
-              >
-                {st === "ALL"
-                  ? "All"
-                  : st === "ACTIVE"
-                    ? "Active"
-                    : st === "IN_PROGRESS"
-                      ? "In Progress"
-                      : st === "PLANNING"
-                        ? "Planning"
-                        : "Completed"}
-              </button>
-            ),
+            (st) => {
+              const labelMap = {
+                ALL: "All",
+                ACTIVE: "Active",
+                IN_PROGRESS: "In Progress",
+                PLANNING: "Planning",
+                ON_HOLD: "On Hold",
+                COMPLETED: "Completed",
+                ARCHIVED: "Archived",
+              };
+              return (
+                <button
+                  key={st}
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap ${
+                    statusFilter === st
+                      ? "bg-primary text-white shadow-xs"
+                      : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  {labelMap[st] || st}
+                </button>
+              );
+            },
           )}
         </div>
       </div>

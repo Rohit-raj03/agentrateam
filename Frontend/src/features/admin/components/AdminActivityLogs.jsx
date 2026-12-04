@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Search, Clock } from 'lucide-react';
 import { Avatar } from '../../../shared/components/ui/Avatar.jsx';
+import { formatDateTime } from '../../../shared/utils/formatDate.js';
 
 
 /**
@@ -97,7 +98,8 @@ export const AdminActivityLogs = ({ logs = [] }) => {
                         </span>
                       </p>
                       <span className="text-[10px] text-slate-400 font-medium flex items-center gap-1 mt-0.5">
-                        <Clock size={11} /> {log.timestamp}
+                        <Clock size={11} />{' '}
+                        {formatDateTime(log.rawTimestamp || log.timestamp) || log.timestamp}
                       </span>
                     </div>
                   </div>

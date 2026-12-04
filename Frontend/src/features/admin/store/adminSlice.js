@@ -37,6 +37,7 @@ const adminSlice = createSlice({
     stats: null,
     adminOverview: null,
     managerDashboard: null,
+    orgSettings: null,
     permissions: INITIAL_ROLE_PERMISSIONS,
     activityLogs: [],
     loading: false,
@@ -71,6 +72,11 @@ const adminSlice = createSlice({
     },
     setManagerDashboard(state, action) {
       state.managerDashboard = action.payload;
+    },
+    setOrgSettings(state, action) {
+      if (action.payload && typeof action.payload === 'object') {
+        state.orgSettings = action.payload;
+      }
     },
     setPermissionsMatrix(state, action) {
       if (action.payload && typeof action.payload === 'object') {
@@ -135,6 +141,7 @@ const adminSlice = createSlice({
       stats: null,
       adminOverview: null,
       managerDashboard: null,
+      orgSettings: null,
       permissions: INITIAL_ROLE_PERMISSIONS,
       activityLogs: [],
       loading: false,
@@ -151,6 +158,7 @@ export const {
   setStats,
   setAdminOverview,
   setManagerDashboard,
+  setOrgSettings,
   setPermissionsMatrix,
   setLoading,
   setError,

@@ -8,6 +8,7 @@ import {
   setStats,
   setAdminOverview,
   setManagerDashboard,
+  setOrgSettings,
   setPermissionsMatrix,
   setLoading,
   setError,
@@ -70,8 +71,8 @@ const normalizeUser = (u) => {
     status,
     isActive,
     avatar: u.avatar || '',
-    lastActive: u.updatedAt ? new Date(u.updatedAt).toLocaleDateString() : 'Recently',
-    joinedDate: formatDateForInput(u.createdAt) || '2026-01-01',
+    lastActive: (u.lastActive || u.updatedAt) ? new Date(u.lastActive || u.updatedAt).toLocaleDateString() : '—',
+    joinedDate: formatDateForInput(u.createdAt) || '—',
   };
 };
 
@@ -96,6 +97,7 @@ export function useAdminData(options = {}) {
     permissions,
     activityLogs,
     managerDashboard,
+    orgSettings,
     loading,
     error,
   } = useSelector((state) => state.admin);
@@ -158,6 +160,7 @@ export function useAdminData(options = {}) {
           adminService.getOverview(),
           adminService.getAdminProjects({ limit: 100 }),
           adminService.getAdminTasks({ limit: 100 }),
+          adminService.getOrganizationSettings(),
           ...(isAdminRole
             ? [adminService.getAuditLogs({ limit: 50 }), adminService.getPermissions()]
             : []),
@@ -168,6 +171,7 @@ export function useAdminData(options = {}) {
           overviewRes,
           projectsRes,
           tasksRes,
+          settingsRes,
           auditLogsRes,
           permissionsRes,
         ] = await Promise.allSettled(requests);
@@ -183,9 +187,16 @@ export function useAdminData(options = {}) {
         if (overviewRes.status === 'fulfilled' && overviewRes.value?.dashboard) {
           dispatch(setAdminOverview(overviewRes.value.dashboard));
           dispatch(setStats(overviewRes.value.stats));
+          if (overviewRes.value.dashboard.orgSettings) {
+            dispatch(setOrgSettings(overviewRes.value.dashboard.orgSettings));
+          }
           if (!isAdminRole) {
             dispatch(setManagerDashboard(overviewRes.value.dashboard));
           }
+        }
+
+        if (settingsRes?.status === 'fulfilled' && settingsRes.value?.settings) {
+          dispatch(setOrgSettings(settingsRes.value.settings));
         }
 
         if (projectsRes.status === 'fulfilled' && Array.isArray(projectsRes.value?.projects)) {
@@ -416,6 +427,49 @@ export function useAdminData(options = {}) {
     }
   }, [dispatch, currentUserName, addLog, showToast, fetchAdminData]);
 
+  const updateOrgSettings = useCallback(async (settingsData) => {
+    try {
+      const res = await adminService.updateOrganizationSettings(settingsData);
+      if (res?.settings) {
+        dispatch(setOrgSettings(res.settings));
+      }
+      showToast('Organization settings saved to server.');
+      fetchAdminData(true).catch(() => {});
+      return res?.settings;
+    } catch (err) {
+      const msg =
+        err?.message || err?.response?.data?.message || 'Failed to save organization settings';
+      showToast(msg, 'error');
+      throw err;
+    }
+  }, [dispatch, showToast, fetchAdminData]);
+
+  const exportWorkspace = useCallback(async () => {
+    try {
+      const res = await adminService.exportWorkspaceArchive();
+      const snapshot = res?.snapshot || res;
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+        type: 'application/json',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `workspace-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      showToast('Workspace archive snapshot exported.');
+      fetchAdminData(true).catch(() => {});
+      return snapshot;
+    } catch (err) {
+      const msg =
+        err?.message || err?.response?.data?.message || 'Failed to export workspace data';
+      showToast(msg, 'error');
+      throw err;
+    }
+  }, [showToast, fetchAdminData]);
+
   const metrics = useMemo(() => {
     const summary = adminOverview?.summary;
     if (summary) {
@@ -433,40 +487,17 @@ export function useAdminData(options = {}) {
       };
     }
 
-    const safeUsers = Array.isArray(users) ? users : [];
-    const safeProjects = Array.isArray(adminProjects) ? adminProjects : [];
-    const safeTasks = Array.isArray(adminTasks) ? adminTasks : [];
-
-    const totalUsers = safeUsers.length;
-    const activeUsers = safeUsers.filter((u) => u.status === 'active').length;
-    const totalProjects = safeProjects.length;
-    const activeProjects = safeProjects.filter((p) => {
-      const s = (p.status || '').toUpperCase();
-      return s === 'ACTIVE' || s === 'IN_PROGRESS';
-    }).length;
-    const totalTasks = safeTasks.length;
-    const completedTasks = safeTasks.filter((t) => {
-      const s = (t.status || '').toUpperCase();
-      return s === 'COMPLETED' || s === 'DONE';
-    }).length;
-
-    const todayStr = formatDateForInput(new Date());
-    const overdueTasks = safeTasks.filter((t) => {
-      const s = (t.status || '').toUpperCase();
-      const isDone = s === 'COMPLETED' || s === 'DONE';
-      return !isDone && t.dueDate && formatDateForInput(t.dueDate) < todayStr;
-    }).length;
-
     return {
-      totalUsers,
-      activeUsers,
-      inactiveUsers: Math.max(0, totalUsers - activeUsers),
-      totalProjects,
-      activeProjects,
-      totalTasks,
-      completedTasks,
-      pendingTasks: Math.max(0, totalTasks - completedTasks),
-      overdueTasks,
+      totalUsers: Array.isArray(users) ? users.length : 0,
+      activeUsers: Array.isArray(users) ? users.filter((u) => u.status === 'active').length : 0,
+      inactiveUsers: Array.isArray(users) ? users.filter((u) => u.status !== 'active').length : 0,
+      totalProjects: Array.isArray(adminProjects) ? adminProjects.length : 0,
+      activeProjects: 0,
+      totalTasks: Array.isArray(adminTasks) ? adminTasks.length : 0,
+      completedTasks: 0,
+      pendingTasks: 0,
+      overdueTasks: 0,
+      invitationStats: null,
     };
   }, [adminOverview, users, adminProjects, adminTasks]);
 
@@ -478,6 +509,7 @@ export function useAdminData(options = {}) {
     permissions,
     activityLogs,
     managerDashboard,
+    orgSettings,
     metrics,
     loading,
     error,
@@ -488,6 +520,8 @@ export function useAdminData(options = {}) {
     toggleUserStatus,
     removeUser,
     updatePermission,
+    updateOrgSettings,
+    exportWorkspace,
     deleteProject,
     updateTask,
     updateAdminTask,

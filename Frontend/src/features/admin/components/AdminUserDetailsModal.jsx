@@ -114,7 +114,7 @@ export const AdminUserDetailsModal = ({ user, onClose }) => {
         </div>
         <div className="flex justify-between gap-3">
           <span className="text-slate-400">Joined Organization:</span>
-          <span className="font-semibold text-slate-800">{user.joinedDate || '2026-01-01'}</span>
+          <span className="font-semibold text-slate-800">{user.joinedDate || '—'}</span>
         </div>
       </div>
 

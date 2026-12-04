@@ -27,7 +27,7 @@ const ADMIN_NAV_GROUPS = [
   {
     title: "User Management",
     items: [
-      { id: "users", label: "All Users", icon: Users, badge: "8" },
+      { id: "users", label: "All Users", icon: Users },
       { id: "invitations", label: "Employee Invitations", icon: Mail },
       { id: "roles", label: "Roles & Permissions", icon: ShieldCheck },
     ],
@@ -100,6 +100,8 @@ export const AdminSidebar = ({
   activeTab,
   onSelectTab,
   overdueCount = 0,
+  usersCount = null,
+  orgName = "",
   userRole = "admin",
 }) => {
   const isManager = String(userRole || "").toLowerCase() === "manager";
@@ -116,10 +118,10 @@ export const AdminSidebar = ({
             </div>
             <div>
               <h2 className="text-xs font-bold text-slate-900 tracking-tight">
-                {isManager ? "Manager Console" : "Admin Console"}
+                {isManager ? "ZYRA Manager Console" : "ZYRA Admin Console"}
               </h2>
-              <p className="text-[10px] text-slate-400 font-medium">
-                AgentraZira Enterprise
+              <p className="text-[10px] text-slate-400 font-medium truncate max-w-40">
+                {orgName || (isManager ? "Manager Workspace" : "Organization Console")}
               </p>
             </div>
           </div>
@@ -137,9 +139,12 @@ export const AdminSidebar = ({
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
                 const isOverdueItem = item.id === "overdue-tasks";
+                const isUsersItem = item.id === "users";
                 const badgeText =
                   isOverdueItem && overdueCount > 0
                     ? `${overdueCount}`
+                    : isUsersItem && !isManager && usersCount > 0
+                    ? `${usersCount}`
                     : item.badge;
 
                 return (
@@ -181,14 +186,17 @@ export const AdminSidebar = ({
       </div>
 
       {/* Return to App Workspace footer link */}
-      <div className="pt-4 border-t border-slate-100">
+      <div className="pt-4 border-t border-slate-100 space-y-2.5">
         <Link
           to={ROUTES.DASHBOARD}
           className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-primary transition-colors"
         >
           <ArrowLeft size={14} />
-          <span>Back to App Workspace</span>
+          <span>Back to ZYRA Workspace</span>
         </Link>
+        <p className="text-center text-[10px] text-slate-400 font-medium">
+          ZYRA — A product by CloudAgentra
+        </p>
       </div>
     </aside>
   );

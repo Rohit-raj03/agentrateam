@@ -99,6 +99,21 @@ export const adminService = {
     const res = await apiClient.get('/admin/audit-logs', params);
     return res;
   },
+
+  getOrganizationSettings: async () => {
+    const res = await apiClient.get('/admin/settings');
+    return res;
+  },
+
+  updateOrganizationSettings: async (settingsData) => {
+    const res = await apiClient.patch('/admin/settings', settingsData);
+    return res;
+  },
+
+  exportWorkspaceArchive: async () => {
+    const res = await apiClient.get('/admin/export');
+    return res;
+  },
 };
 
 export default adminService;

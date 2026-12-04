@@ -1,92 +1,18 @@
 import React, { useState, useMemo } from 'react';
 import { TrendingUp } from 'lucide-react';
-import { isTaskCompleted } from '../../tasks/utils/taskHelpers.js';
-
-function computeBucketsFromTasks(mode, tasks = []) {
-  const now = new Date();
-  const buckets = [];
-
-  if (mode === 'Daily') {
-    for (let i = 6; i >= 0; i--) {
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1);
-      buckets.push({
-        label: start.toLocaleDateString('en-US', { weekday: 'short' }),
-        start,
-        end,
-        completed: 0,
-        created: 0,
-      });
-    }
-  } else if (mode === 'Weekly') {
-    for (let i = 5; i >= 0; i--) {
-      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 - i * 7);
-      const start = new Date(end.getTime() - 7 * 86400000);
-      buckets.push({
-        label: i === 0 ? 'This Wk' : `W-${i}`,
-        start,
-        end,
-        completed: 0,
-        created: 0,
-      });
-    }
-  } else {
-    for (let i = 5; i >= 0; i--) {
-      const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-      buckets.push({
-        label: start.toLocaleDateString('en-US', { month: 'short' }),
-        start,
-        end,
-        completed: 0,
-        created: 0,
-      });
-    }
-  }
-
-  for (const t of tasks) {
-    const cr = t.createdAt || t.startDate || t.updatedAt;
-    if (cr) {
-      const d = new Date(cr);
-      if (!Number.isNaN(d.getTime())) {
-        const b = buckets.find((bk) => d >= bk.start && d < bk.end);
-        if (b) b.created += 1;
-      }
-    }
-    if (isTaskCompleted(t)) {
-      const dr = t.updatedAt || t.createdAt || t.dueDate;
-      if (dr) {
-        const d = new Date(dr);
-        if (!Number.isNaN(d.getTime())) {
-          const b = buckets.find((bk) => d >= bk.start && d < bk.end);
-          if (b) b.completed += 1;
-        }
-      }
-    }
-  }
-
-  return buckets.map(({ label, completed, created }) => ({
-    label,
-    completed,
-    created,
-  }));
-}
 
 /**
  * Feature Component: AdminTaskChart
  * Layer: features/admin/components/
- * Responsibility: Live visual chart representing task completion velocity and throughput.
+ * Responsibility: Live visual chart representing server-computed task completion velocity and throughput.
  */
-export const AdminTaskChart = ({ chartData = null, tasks = [] }) => {
+export const AdminTaskChart = ({ chartData = null }) => {
   const [activeRange, setActiveRange] = useState('Weekly');
 
   const currentData = useMemo(() => {
     const serverSeries = chartData?.[activeRange];
-    if (Array.isArray(serverSeries) && serverSeries.length > 0) {
-      return serverSeries;
-    }
-    return computeBucketsFromTasks(activeRange, tasks);
-  }, [chartData, activeRange, tasks]);
+    return Array.isArray(serverSeries) ? serverSeries : [];
+  }, [chartData, activeRange]);
 
   const totalCompleted = currentData.reduce((sum, d) => sum + (d.completed || 0), 0);
   const totalCreated = currentData.reduce((sum, d) => sum + (d.created || 0), 0);
