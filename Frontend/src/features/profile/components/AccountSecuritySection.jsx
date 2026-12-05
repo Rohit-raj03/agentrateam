@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { Card } from "../../../shared/components/ui/Card.jsx";
 import { Badge } from "../../../shared/components/ui/Badge.jsx";
 import { PasswordChangeModal } from "./PasswordChangeModal.jsx";
@@ -26,10 +26,14 @@ export const AccountSecuritySection = ({
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [passwordUpdatedNotice, setPasswordUpdatedNotice] = useState(false);
 
-  const handlePasswordUpdated = () => {
+  const handleClosePasswordModal = useCallback(() => {
+    setIsPasswordModalOpen(false);
+  }, []);
+
+  const handlePasswordUpdated = useCallback(() => {
     setPasswordUpdatedNotice(true);
     setTimeout(() => setPasswordUpdatedNotice(false), 3500);
-  };
+  }, []);
 
   return (
     <Card className="p-6 md:p-8 space-y-6">
@@ -164,7 +168,7 @@ export const AccountSecuritySection = ({
       {/* Password Change Modal */}
       <PasswordChangeModal
         isOpen={isPasswordModalOpen}
-        onClose={() => setIsPasswordModalOpen(false)}
+        onClose={handleClosePasswordModal}
         onPasswordUpdated={handlePasswordUpdated}
       />
     </Card>

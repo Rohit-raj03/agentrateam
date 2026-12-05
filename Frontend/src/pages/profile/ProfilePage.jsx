@@ -100,25 +100,31 @@ export const ProfilePage = () => {
         </div>
       )}
 
-      {/* Main Profile Form */}
-      <form onSubmit={handleFormSubmit} className="space-y-6">
-        {/* Section 1: Profile Photo Header */}
-        <ProfilePhotoSection
-          avatar={formData.avatar}
-          fullName={formData.fullName}
-          onUpload={handlePhotoUpload}
-          onRemove={handlePhotoRemove}
-          isSaving={isSaving}
-        />
+      {/* Main Profile Form & Security Sections */}
+      <div className="space-y-6">
+        <form
+          id="profile-settings-form"
+          onSubmit={handleFormSubmit}
+          className="space-y-6"
+        >
+          {/* Section 1: Profile Photo Header */}
+          <ProfilePhotoSection
+            avatar={formData.avatar}
+            fullName={formData.fullName}
+            onUpload={handlePhotoUpload}
+            onRemove={handlePhotoRemove}
+            isSaving={isSaving}
+          />
 
-        {/* Section 2: Personal Information */}
-        <PersonalInfoForm
-          formData={formData}
-          errors={errors}
-          onChange={handleChange}
-        />
+          {/* Section 2: Personal Information */}
+          <PersonalInfoForm
+            formData={formData}
+            errors={errors}
+            onChange={handleChange}
+          />
+        </form>
 
-        {/* Section 3: Account & Security */}
+        {/* Section 3: Account & Security (kept outside profile <form> to avoid nested forms) */}
         <AccountSecuritySection
           email={formData.email}
           emailVerified={formData.emailVerified}
@@ -127,7 +133,7 @@ export const ProfilePage = () => {
         />
 
         {/* Bottom Persistent Action Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6 bg-white rounded-3xl border border-slate-100 shadow-[0_10px_30px_-5px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6 bg-white rounded-3xl border border-slate-100 shadow-card">
           <div className="text-center sm:text-left">
             <p className="text-xs font-bold text-slate-800">
               {isDirty ? "You have unsaved changes" : "All changes saved"}
@@ -151,6 +157,7 @@ export const ProfilePage = () => {
             </Button>
             <Button
               type="submit"
+              form="profile-settings-form"
               disabled={!isDirty || isSaving}
               className="text-xs font-semibold rounded-2xl bg-primary hover:bg-primary-hover text-white shadow-md shadow-indigo-200 disabled:opacity-50 disabled:shadow-none flex-1 sm:flex-initial"
             >
@@ -164,7 +171,7 @@ export const ProfilePage = () => {
             </Button>
           </div>
         </div>
-      </form>
+      </div>
     </div>
   );
 };

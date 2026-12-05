@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { Modal } from "../../../shared/components/ui/Modal.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { Input } from "../../../shared/components/ui/Input.jsx";
 import { CheckCircle2, AlertCircle, Lock } from "lucide-react";
 import { profileService } from "../services/profile.service.js";
+import { evaluatePasswordRequirements } from "../utils/passwordValidation.js";
 
 /**
  * Feature Component: PasswordChangeModal
@@ -18,13 +19,41 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const isMinLength = newPassword.length >= 8;
-  const hasNumberOrSymbol = /[\d!@#$%^&*(),.?":{}|<>]/.test(newPassword);
-  const isMatching = newPassword && newPassword === confirmPassword;
+  const {
+    hasCurrentPassword,
+    isMinLength,
+    hasNumberOrSymbol,
+    isMatching,
+    isAllValid,
+  } = evaluatePasswordRequirements({
+    currentPassword,
+    newPassword,
+    confirmPassword,
+  });
+
+  useEffect(() => {
+    if (!isOpen) {
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setError("");
+      setIsSubmitting(false);
+    }
+  }, [isOpen]);
+
+  const handleClose = useCallback(() => {
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setError("");
+    onClose?.();
+  }, [onClose]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!currentPassword) {
+    e.stopPropagation();
+
+    if (!hasCurrentPassword) {
       setError("Please enter your current password");
       return;
     }
@@ -50,14 +79,6 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
     }
   };
 
-  const handleClose = () => {
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    setError("");
-    onClose();
-  };
-
   return (
     <Modal
       isOpen={isOpen}
@@ -79,10 +100,15 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
           name="currentPassword"
           type="password"
           value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
+          onChange={(e) => {
+            setCurrentPassword(e.target.value);
+            if (error) setError("");
+          }}
           placeholder="••••••••••••"
           icon={Lock}
           showPasswordToggle={true}
+          autoComplete="current-password"
+          data-autofocus="true"
         />
 
         {/* New Password */}
@@ -91,10 +117,14 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
           name="newPassword"
           type="password"
           value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
+          onChange={(e) => {
+            setNewPassword(e.target.value);
+            if (error) setError("");
+          }}
           placeholder="••••••••••••"
           icon={Lock}
           showPasswordToggle={true}
+          autoComplete="new-password"
         />
 
         {/* Confirm Password */}
@@ -103,40 +133,59 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
           name="confirmPassword"
           type="password"
           value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
+          onChange={(e) => {
+            setConfirmPassword(e.target.value);
+            if (error) setError("");
+          }}
           placeholder="••••••••••••"
           icon={Lock}
           showPasswordToggle={true}
+          autoComplete="new-password"
         />
 
         {/* Security Checklist */}
-        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 text-[11px] font-medium text-slate-500">
+        <div
+          aria-live="polite"
+          className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 text-[11px] font-medium text-slate-500"
+        >
           <div
-            className={`flex items-center gap-2 ${isMinLength ? "text-emerald-600 font-semibold" : ""}`}
+            className={`flex items-center gap-2 transition-colors ${isMinLength ? "text-emerald-600 font-semibold" : "text-slate-500"}`}
           >
             <CheckCircle2
               size={13}
-              className={isMinLength ? "text-emerald-500" : "text-slate-300"}
+              className={`shrink-0 transition-colors ${isMinLength ? "text-emerald-500" : "text-slate-300"}`}
             />
             <span>At least 8 characters in length</span>
           </div>
           <div
-            className={`flex items-center gap-2 ${hasNumberOrSymbol ? "text-emerald-600 font-semibold" : ""}`}
+            className={`flex items-center gap-2 transition-colors ${hasNumberOrSymbol ? "text-emerald-600 font-semibold" : "text-slate-500"}`}
           >
             <CheckCircle2
               size={13}
-              className={
+              className={`shrink-0 transition-colors ${
                 hasNumberOrSymbol ? "text-emerald-500" : "text-slate-300"
-              }
+              }`}
             />
             <span>Contains numbers or special characters</span>
           </div>
           <div
-            className={`flex items-center gap-2 ${isMatching ? "text-emerald-600 font-semibold" : ""}`}
+            className={`flex items-center gap-2 transition-colors ${
+              isMatching
+                ? "text-emerald-600 font-semibold"
+                : confirmPassword.length > 0
+                ? "text-rose-500 font-medium"
+                : "text-slate-500"
+            }`}
           >
             <CheckCircle2
               size={13}
-              className={isMatching ? "text-emerald-500" : "text-slate-300"}
+              className={`shrink-0 transition-colors ${
+                isMatching
+                  ? "text-emerald-500"
+                  : confirmPassword.length > 0
+                  ? "text-rose-400"
+                  : "text-slate-300"
+              }`}
             />
             <span>Passwords match</span>
           </div>
@@ -144,14 +193,12 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
 
         {/* Modal Buttons */}
         <div className="flex justify-end gap-3 pt-3">
-          <Button variant="secondary" onClick={handleClose}>
+          <Button type="button" variant="secondary" onClick={handleClose}>
             Cancel
           </Button>
           <Button
             type="submit"
-            disabled={
-              isSubmitting || !isMinLength || !hasNumberOrSymbol || !isMatching
-            }
+            disabled={isSubmitting || !isAllValid}
             className="bg-primary hover:bg-primary-hover text-white"
           >
             {isSubmitting ? "Updating..." : "Save Password"}

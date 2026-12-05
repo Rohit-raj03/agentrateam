@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 /**
@@ -22,7 +23,13 @@ export const Modal = ({
   ariaLabel,
 }) => {
   const modalRef = useRef(null);
+  const bodyRef = useRef(null);
+  const onCloseRef = useRef(onClose);
   const previouslyFocusedElementRef = useRef(null);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -30,21 +37,45 @@ export const Modal = ({
     previouslyFocusedElementRef.current = document.activeElement;
     document.body.style.overflow = "hidden";
 
-    const getFocusableElements = () => {
-      if (!modalRef.current) return [];
-      const focusableSelector =
-        'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-      return Array.from(
-        modalRef.current.querySelectorAll(focusableSelector),
-      ).filter((el) => el.offsetParent !== null);
+    const focusableSelector =
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    const getFocusableElements = (root = modalRef.current) => {
+      if (!root) return [];
+      return Array.from(root.querySelectorAll(focusableSelector)).filter(
+        (el) => el.offsetParent !== null,
+      );
     };
 
-    // Auto-focus the first element or dialog container
+    // Only auto-focus once when modal opens; prefer form fields/body content over the header close button.
     const timer = setTimeout(() => {
-      const focusable = getFocusableElements();
-      if (focusable.length > 0) {
-        focusable[0].focus();
-      } else if (modalRef.current) {
+      if (!modalRef.current) return;
+      if (modalRef.current.contains(document.activeElement)) return;
+
+      const explicitTarget = modalRef.current.querySelector("[data-autofocus]");
+      if (explicitTarget && !explicitTarget.disabled) {
+        explicitTarget.focus();
+        return;
+      }
+
+      const bodyField = bodyRef.current?.querySelector(
+        "input:not([disabled]), textarea:not([disabled]), select:not([disabled])",
+      );
+      if (bodyField) {
+        bodyField.focus();
+        return;
+      }
+
+      const bodyFocusable = getFocusableElements(bodyRef.current);
+      if (bodyFocusable.length > 0) {
+        bodyFocusable[0].focus();
+        return;
+      }
+
+      const allFocusable = getFocusableElements(modalRef.current);
+      if (allFocusable.length > 0) {
+        allFocusable[0].focus();
+      } else {
         modalRef.current.focus();
       }
     }, 50);
@@ -52,12 +83,12 @@ export const Modal = ({
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose?.();
+        onCloseRef.current?.();
         return;
       }
 
       if (e.key === "Tab") {
-        const focusable = getFocusableElements();
+        const focusable = getFocusableElements(modalRef.current);
         if (focusable.length === 0) {
           e.preventDefault();
           return;
@@ -103,7 +134,7 @@ export const Modal = ({
         }
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -119,7 +150,7 @@ export const Modal = ({
     .filter(Boolean)
     .join(" ");
 
-  return (
+  const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
@@ -166,12 +197,17 @@ export const Modal = ({
               </button>
             </div>
           ))}
-        <div className={bodyWrapperClasses}>
+        <div ref={bodyRef} className={bodyWrapperClasses}>
           {children}
         </div>
       </div>
     </div>
   );
+
+  if (typeof document !== "undefined" && document.body) {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 };
 
 export default Modal;
