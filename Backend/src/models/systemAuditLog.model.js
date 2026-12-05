@@ -28,7 +28,7 @@ const systemAuditLogSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ["Projects", "Tasks", "Users", "Teams", "Security", "Settings", "Invitations", "General"],
+      enum: ["Projects", "Tasks", "Users", "Teams", "Security", "Settings", "Invitations", "Files", "General"],
       default: "General",
     },
     details: {
