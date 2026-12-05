@@ -1,5 +1,12 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Search, ChevronDown, Menu, FolderKanban, CheckSquare, Loader2 } from "lucide-react";
+import {
+  Search,
+  ChevronDown,
+  Menu,
+  FolderKanban,
+  CheckSquare,
+  Loader2,
+} from "lucide-react";
 import { useAuth } from "../../../features/auth/hooks/useAuth.js";
 import { NotificationDropdown } from "../../../features/notifications/components/NotificationDropdown.jsx";
 import { dashboardService } from "../../../features/dashboard/services/dashboard.service.js";
@@ -27,7 +34,11 @@ export const Navbar = ({ onToggleSidebar }) => {
   const dispatch = useDispatch();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [searchResults, setSearchResults] = useState({ projects: [], tasks: [], users: [] });
+  const [searchResults, setSearchResults] = useState({
+    projects: [],
+    tasks: [],
+    users: [],
+  });
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
 
@@ -76,7 +87,10 @@ export const Navbar = ({ onToggleSidebar }) => {
 
     const timer = setTimeout(async () => {
       try {
-        const res = await dashboardService.searchWorkspace(trimmed, "accessible");
+        const res = await dashboardService.searchWorkspace(
+          trimmed,
+          "accessible",
+        );
         if (!cancelled) {
           setSearchResults({
             projects: Array.isArray(res?.projects) ? res.projects : [],
@@ -152,7 +166,7 @@ export const Navbar = ({ onToggleSidebar }) => {
           onClick={() => navigate(ROUTES.DASHBOARD)}
         />
         <span className="font-extrabold text-slate-900 text-lg tracking-tight hidden sm:inline-block">
-          ZYRA
+          Zyra
         </span>
       </div>
 
@@ -173,7 +187,11 @@ export const Navbar = ({ onToggleSidebar }) => {
             onClick={() => search.trim() && setIsSearchOpen(true)}
             className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-indigo-600 transition-colors"
           >
-            {isSearching ? <Loader2 size={16} className="animate-spin text-primary" /> : <Search size={18} />}
+            {isSearching ? (
+              <Loader2 size={16} className="animate-spin text-primary" />
+            ) : (
+              <Search size={18} />
+            )}
           </button>
 
           {isSearchOpen && search.trim() && (
@@ -184,7 +202,8 @@ export const Navbar = ({ onToggleSidebar }) => {
                 </div>
               ) : !hasAnyResult ? (
                 <div className="px-4 py-6 text-center text-xs text-slate-400">
-                  No matching projects, tasks, or colleagues found in your workspace.
+                  No matching projects, tasks, or colleagues found in your
+                  workspace.
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
@@ -204,9 +223,16 @@ export const Navbar = ({ onToggleSidebar }) => {
                           }}
                           className="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-xs cursor-pointer"
                         >
-                          <FolderKanban size={14} className="text-primary shrink-0" />
-                          <span className="font-semibold text-slate-800 truncate">{p.name}</span>
-                          <span className="ml-auto text-[10px] text-slate-400 shrink-0">{p.status}</span>
+                          <FolderKanban
+                            size={14}
+                            className="text-primary shrink-0"
+                          />
+                          <span className="font-semibold text-slate-800 truncate">
+                            {p.name}
+                          </span>
+                          <span className="ml-auto text-[10px] text-slate-400 shrink-0">
+                            {p.status}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -228,12 +254,21 @@ export const Navbar = ({ onToggleSidebar }) => {
                           }}
                           className="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-xs cursor-pointer"
                         >
-                          <CheckSquare size={14} className="text-emerald-600 shrink-0" />
+                          <CheckSquare
+                            size={14}
+                            className="text-emerald-600 shrink-0"
+                          />
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-slate-800 truncate">{t.title}</p>
-                            <p className="text-[10px] text-slate-400 truncate">{t.projectName}</p>
+                            <p className="font-semibold text-slate-800 truncate">
+                              {t.title}
+                            </p>
+                            <p className="text-[10px] text-slate-400 truncate">
+                              {t.projectName}
+                            </p>
                           </div>
-                          <span className="text-[10px] text-slate-400 shrink-0">{t.status}</span>
+                          <span className="text-[10px] text-slate-400 shrink-0">
+                            {t.status}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -257,8 +292,12 @@ export const Navbar = ({ onToggleSidebar }) => {
                         >
                           <Avatar src={u.avatar} name={u.name} size="xs" />
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-slate-800 truncate">{u.name}</p>
-                            <p className="text-[10px] text-slate-400 truncate">{u.jobTitle || u.department || u.email}</p>
+                            <p className="font-semibold text-slate-800 truncate">
+                              {u.name}
+                            </p>
+                            <p className="text-[10px] text-slate-400 truncate">
+                              {u.jobTitle || u.department || u.email}
+                            </p>
                           </div>
                         </button>
                       ))}
@@ -341,7 +380,11 @@ export const Navbar = ({ onToggleSidebar }) => {
                   }}
                   className="w-full text-left px-4 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-50 flex items-center justify-between"
                 >
-                  <span>{user?.role === "admin" ? "Admin Console" : "Manager Console"}</span>
+                  <span>
+                    {user?.role === "admin"
+                      ? "Admin Console"
+                      : "Manager Console"}
+                  </span>
                   <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-purple-100 text-purple-800">
                     {user?.role === "admin" ? "Root" : "Manager"}
                   </span>
