@@ -7,6 +7,7 @@ import CommentModel from "../models/comment.model.js";
 import NotificationModel from "../models/notification.model.js";
 import { recordSystemAuditLog } from "../services/adminMonitoring.service.js";
 import { safeCleanupFile } from "../services/imagekit.service.js";
+import { deleteProjectDocumentsCascade } from "../services/fileStorage.service.js";
 import { escapeRegex } from "../utils/regex.util.js";
 import { parsePagination } from "../utils/controller.util.js";
 import {
@@ -631,6 +632,7 @@ export const deleteProject = async (req, res) => {
       NotificationModel.deleteMany({ relatedProject: projectId }),
     ]);
     await ProjectModel.findByIdAndDelete(projectId);
+    await deleteProjectDocumentsCascade(projectId);
 
     const reason = String(req.body?.reason || "").trim();
     await recordSystemAuditLog({
