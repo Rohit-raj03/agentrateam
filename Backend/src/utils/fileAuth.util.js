@@ -3,8 +3,11 @@ import UserModel from "../models/user.model.js";
 import TeamModel from "../models/team.model.js";
 import ProjectModel from "../models/project.model.js";
 import TaskModel from "../models/task.model.js";
+import WorkspaceFileModel from "../models/workspaceFile.model.js";
+import FileVersionModel from "../models/fileVersion.model.js";
 import config from "../config/config.js";
 import { canManageProject, isProjectViewer } from "../services/policy.service.js";
+import { resolveEffectivePermissions } from "../services/filePermission.service.js";
 
 /**
  * Checks if an authenticated user is authorized to delete a specific ImageKit fileId.
@@ -92,6 +95,34 @@ export const checkFileDeletionAuthorization = async (fileId, user) => {
         authorized: false,
         reason: "You are not authorized to delete this task attachment",
       };
+    }
+  }
+
+  // 5. Prevent deleting workspace files / file versions unless authorized by file permission service
+  const isWorkspaceModelMocked =
+    WorkspaceFileModel.findOne !== mongoose.Model.findOne ||
+    FileVersionModel.findOne !== mongoose.Model.findOne;
+  if (mongoose.connection?.db || isWorkspaceModelMocked) {
+    const workspaceFile =
+      (await WorkspaceFileModel.findOne({
+        $or: [{ fileId: cleanFileId }, { storageFileId: cleanFileId }],
+      })) ||
+      (await FileVersionModel.findOne({ storageFileId: cleanFileId })
+        .then((ver) => (ver?.file ? WorkspaceFileModel.findById(ver.file) : null)));
+
+    if (workspaceFile) {
+      isLinked = true;
+      const permResult = await resolveEffectivePermissions({
+        user,
+        resource: workspaceFile,
+      });
+      const isUploader = workspaceFile.uploadedBy?.toString() === userIdStr;
+      if (!permResult.permissions?.canDelete && !isUploader) {
+        return {
+          authorized: false,
+          reason: "You are not authorized to delete this workspace file",
+        };
+      }
     }
   }
 

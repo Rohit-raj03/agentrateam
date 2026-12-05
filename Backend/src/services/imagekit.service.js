@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
-import { getImageKitClient } from "../config/imagekit.js";
+import config from "../config/config.js";
+import { getImageKitClient, isImageKitConfigured } from "../config/imagekit.js";
 
 /**
- * Supported root folders for application media
+ * Supported root folders for application media & documents
  */
 export const MEDIA_FOLDERS = Object.freeze({
   PROFILES: "/profiles",
@@ -11,6 +13,8 @@ export const MEDIA_FOLDERS = Object.freeze({
   PROJECTS: "/projects",
   ATTACHMENTS: "/attachments",
   GENERAL: "/general",
+  DOCUMENTS: "/documents",
+  PROJECT_DOCS: "/project-docs",
 });
 
 /**
@@ -39,15 +43,7 @@ export const generateUniqueFileName = (
 };
 
 /**
- * Upload an image buffer to ImageKit
- * @param {Object} options
- * @param {Buffer} options.buffer - Raw image buffer
- * @param {string} options.originalName - Name of original uploaded file
- * @param {string} [options.mimeType] - MIME type of the file
- * @param {string} [options.folder] - Target folder path in ImageKit
- * @param {string[]} [options.tags] - Search tags to attach
- * @param {string} [options.customFileName] - Custom file name override
- * @returns {Promise<{ url: string, fileId: string, name: string, size: number, filePath: string, thumbnailUrl: string }>}
+ * Upload an image/document buffer to ImageKit (preserves existing contract)
  */
 export const uploadImage = async ({
   buffer,
@@ -98,6 +94,129 @@ export const uploadImage = async ({
     customError.statusCode = error?.status || error?.statusCode || 502;
     customError.originalError = error;
     throw customError;
+  }
+};
+
+/**
+ * Stream a file from disk (or buffer fallback) to ImageKit without loading large files completely into memory.
+ */
+export const uploadFileStream = async ({
+  filePath = null,
+  buffer = null,
+  originalName = "document",
+  folder = MEDIA_FOLDERS.DOCUMENTS,
+  tags = [],
+  customFileName = null,
+  isPrivateFile = false,
+}) => {
+  if (!filePath && (!buffer || !Buffer.isBuffer(buffer))) {
+    throw new Error("Either filePath or buffer is required for uploadFileStream");
+  }
+
+  const client = getImageKitClient();
+  const fileName = customFileName || generateUniqueFileName(originalName);
+  const uploadSource = filePath
+    ? fs.createReadStream(filePath)
+    : buffer.toString("base64");
+
+  try {
+    const uploadParams = {
+      file: uploadSource,
+      fileName,
+      folder,
+      tags: Array.isArray(tags) ? tags.slice(0, 20) : [tags],
+      useUniqueFileName: false,
+      ...(isPrivateFile ? { isPrivateFile: true } : {}),
+    };
+
+    const response = await client.files.upload(uploadParams);
+
+    return {
+      url: response.url,
+      fileId: response.fileId,
+      name: response.name,
+      size: response.size,
+      filePath: response.filePath,
+      thumbnailUrl: response.thumbnailUrl || response.url,
+      height: response.height,
+      width: response.width,
+    };
+  } catch (error) {
+    console.error("ImageKit Stream Upload Failure:", error?.message || error);
+    const customError = new Error(
+      `ImageKit upload failed: ${error?.message || "Internal third-party media error"}`,
+    );
+    customError.statusCode = error?.status || error?.statusCode || 502;
+    customError.originalError = error;
+    throw customError;
+  } finally {
+    if (uploadSource && typeof uploadSource.destroy === "function") {
+      // Absorb late fs.open ENOENT if caller unlinks temp file right after early failure
+      if (uploadSource.listenerCount("error") === 0) {
+        uploadSource.on("error", () => {});
+      }
+      if (!uploadSource.destroyed && !uploadSource.closed) {
+        uploadSource.destroy();
+      }
+    }
+  }
+};
+
+/**
+ * Generate short-lived client-side ImageKit upload authentication parameters.
+ * Never exposes IMAGEKIT_PRIVATE_KEY.
+ */
+export const getClientUploadAuth = (expireSeconds = 1800) => {
+  if (!isImageKitConfigured() || !config.IMAGEKIT_PUBLIC_KEY || !config.IMAGEKIT_URL_ENDPOINT) {
+    return null;
+  }
+  const client = getImageKitClient();
+  const safeExpireSeconds = Math.min(3600, Math.max(60, Number(expireSeconds) || 1800));
+  const expire = Math.floor(Date.now() / 1000) + safeExpireSeconds;
+  const auth = client.helper.getAuthenticationParameters(undefined, expire);
+  return {
+    ...auth,
+    publicKey: config.IMAGEKIT_PUBLIC_KEY,
+    urlEndpoint: config.IMAGEKIT_URL_ENDPOINT,
+  };
+};
+
+/**
+ * Generate a short-lived signed ImageKit URL for protected viewing/previews.
+ */
+export const getSignedMediaUrl = (urlOrPath, { expiresInSeconds = 300, transformation = undefined } = {}) => {
+  if (!urlOrPath || typeof urlOrPath !== "string") return "";
+  if (!isImageKitConfigured() || !config.IMAGEKIT_URL_ENDPOINT) {
+    return urlOrPath;
+  }
+
+  try {
+    const client = getImageKitClient();
+    const signedUrl = client.helper.buildSrc({
+      urlEndpoint: config.IMAGEKIT_URL_ENDPOINT,
+      src: urlOrPath,
+      signed: true,
+      expiresIn: Math.max(30, Number(expiresInSeconds) || 300),
+      ...(transformation ? { transformation } : {}),
+    });
+    return signedUrl || urlOrPath;
+  } catch (err) {
+    console.warn("Failed to sign ImageKit URL, falling back:", err?.message);
+    return urlOrPath;
+  }
+};
+
+/**
+ * Retrieve verified asset details from ImageKit by fileId.
+ */
+export const getImageKitFileDetails = async (fileId) => {
+  if (!fileId || !isImageKitConfigured()) return null;
+  const client = getImageKitClient();
+  if (!client?.files || typeof client.files.get !== "function") return null;
+  try {
+    return await client.files.get(String(fileId).trim());
+  } catch (err) {
+    return null;
   }
 };
 
@@ -172,6 +291,10 @@ export default {
   MEDIA_FOLDERS,
   generateUniqueFileName,
   uploadImage,
+  uploadFileStream,
+  getClientUploadAuth,
+  getSignedMediaUrl,
+  getImageKitFileDetails,
   deleteImage,
   safeCleanupFile,
 };

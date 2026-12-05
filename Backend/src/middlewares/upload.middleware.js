@@ -1,5 +1,16 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import multer from "multer";
 import config from "../config/config.js";
+import {
+  WORKSPACE_ALLOWED_EXTENSIONS,
+  readFileHeaderSlice,
+  scanFileSafety,
+  sanitizeSvgContent,
+  getFileExtension,
+} from "../services/fileValidation.service.js";
 
 /**
  * Approved MIME types for standalone avatar/cover/logo images
@@ -569,6 +580,153 @@ export const uploadAttachments = (required = true) => {
   };
 };
 
+export const cleanupTempFiles = async (files = []) => {
+  const list = Array.isArray(files) ? files : [files];
+  await Promise.allSettled(
+    list
+      .map((f) => f?.path)
+      .filter(Boolean)
+      .map((p) => fs.promises.unlink(p).catch(() => {}))
+  );
+};
+
+const workspaceDiskStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, os.tmpdir());
+  },
+  filename: (req, file, cb) => {
+    const ext = getFileExtension(file.originalname);
+    const randomId = crypto.randomBytes(12).toString("hex");
+    cb(null, `zyra_ws_${Date.now()}_${randomId}${ext ? `.${ext}` : ""}`);
+  },
+});
+
+const workspaceMulter = multer({
+  storage: workspaceDiskStorage,
+  limits: {
+    fileSize: config.MAX_WORKSPACE_FILE_SIZE_BYTES,
+    files: 20,
+  },
+  fileFilter: (req, file, cb) => {
+    const ext = getFileExtension(file.originalname);
+    if (WORKSPACE_ALLOWED_EXTENSIONS.includes(ext)) {
+      cb(null, true);
+    } else {
+      const error = new Error(
+        `Unsupported file type: '.${ext || "unknown"}'. Supported formats: PDF, DOC, DOCX, TXT, RTF, XLS, XLSX, CSV, PPT, PPTX, PNG, JPG, JPEG, WEBP, GIF, SVG, MP4, WEBM, MOV, ZIP.`
+      );
+      error.code = "INVALID_FILE_TYPE";
+      cb(error, false);
+    }
+  },
+});
+
+/**
+ * Middleware for workspace file uploads:
+ * Streams files to temporary disk storage (never loads huge videos/archives completely in RAM),
+ * inspects magic bytes on leading file header slice, and sanitizes SVG content.
+ */
+export const uploadWorkspaceFilesMiddleware = (required = true) => {
+  const upload = workspaceMulter.any();
+
+  return (req, res, next) => {
+    upload(req, res, async (err) => {
+      const collected = [];
+      if (Array.isArray(req.files)) collected.push(...req.files);
+      else if (req.files && typeof req.files === "object") {
+        Object.values(req.files).forEach((v) => {
+          if (Array.isArray(v)) collected.push(...v);
+          else if (v) collected.push(v);
+        });
+      }
+      if (req.file) collected.push(req.file);
+
+      if (err) {
+        await cleanupTempFiles(collected);
+        if (err.code === "LIMIT_FILE_SIZE") {
+          const maxMb = (config.MAX_WORKSPACE_FILE_SIZE_BYTES / (1024 * 1024)).toFixed(0);
+          return res.status(400).json({
+            success: false,
+            message: `File size limit exceeded. Maximum allowed size is ${maxMb}MB per file.`,
+          });
+        }
+        if (err.code === "LIMIT_FILE_COUNT") {
+          return res.status(400).json({
+            success: false,
+            message: "Cannot upload more than 20 files in a single batch.",
+          });
+        }
+        return res.status(400).json({
+          success: false,
+          message: err.message || "Workspace file upload error",
+        });
+      }
+
+      if (collected.length === 0) {
+        if (required) {
+          return res.status(400).json({
+            success: false,
+            message: "No files provided. Please select at least one file to upload.",
+          });
+        }
+        req.uploadedWorkspaceFiles = [];
+        return next();
+      }
+
+      try {
+        const validated = [];
+        for (const file of collected) {
+          let headerBuffer = file.buffer;
+          if (!headerBuffer && file.path) {
+            headerBuffer = await readFileHeaderSlice(file.path, 8192);
+          }
+
+          const scanResult = scanFileSafety({
+            buffer: headerBuffer,
+            originalName: file.originalname,
+            declaredMime: file.mimetype,
+          });
+
+          if (!scanResult.clean) {
+            await cleanupTempFiles(collected);
+            return res.status(400).json({
+              success: false,
+              message: `${file.originalname}: ${scanResult.reason}`,
+            });
+          }
+
+          // Sanitize SVG files on disk so no active script ever reaches storage
+          if (scanResult.ext === "svg" && file.path) {
+            const rawSvg = await fs.promises.readFile(file.path, "utf8");
+            const sanitizedSvg = sanitizeSvgContent(rawSvg);
+            await fs.promises.writeFile(file.path, sanitizedSvg, "utf8");
+            file.size = Buffer.byteLength(sanitizedSvg, "utf8");
+          } else if (scanResult.ext === "svg" && file.buffer) {
+            const sanitizedSvg = sanitizeSvgContent(file.buffer.toString("utf8"));
+            file.buffer = Buffer.from(sanitizedSvg, "utf8");
+            file.size = file.buffer.length;
+          }
+
+          file.verifiedMimeType = scanResult.verifiedMime;
+          file.fileCategory = scanResult.fileCategory;
+          file.safeOriginalName = scanResult.safeName;
+          file.fileExtension = scanResult.ext;
+          validated.push(file);
+        }
+
+        req.uploadedWorkspaceFiles = validated;
+        return next();
+      } catch (validationErr) {
+        await cleanupTempFiles(collected);
+        return res.status(400).json({
+          success: false,
+          message: validationErr.message || "Failed to validate uploaded file",
+        });
+      }
+    });
+  };
+};
+
 export default {
   ALLOWED_MIME_TYPES,
   ALLOWED_ATTACHMENT_MIME_TYPES,
@@ -578,4 +736,6 @@ export default {
   getAttachmentFileType,
   uploadSingleImage,
   uploadAttachments,
+  uploadWorkspaceFilesMiddleware,
+  cleanupTempFiles,
 };
