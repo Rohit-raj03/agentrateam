@@ -16,6 +16,7 @@ import { Button } from "../../shared/components/ui/Button.jsx";
 import { Modal } from "../../shared/components/ui/Modal.jsx";
 import { ProjectMembers } from "../../features/projects/components/ProjectMembers.jsx";
 import { ProjectTaskList } from "../../features/projects/components/ProjectTaskList.jsx";
+import { DriveWorkspace } from "../../features/files/components/DriveWorkspace.jsx";
 
 import { CreateProjectModal } from "../../features/projects/components/CreateProjectModal.jsx";
 import { DeleteProjectModal } from "../../features/projects/components/DeleteProjectModal.jsx";
@@ -415,6 +416,31 @@ export const ProjectDetailsPage = () => {
           projectName={project.name}
           onTaskClick={(task) => setSelectedTask(task)}
           onAddTask={canAddTask ? () => setIsCreateTaskOpen(true) : undefined}
+        />
+      </div>
+
+      {/* 4b. Section 3: Shared Project Document Workspace */}
+      <div className="p-6 md:p-8 bg-slate-50/70 rounded-3xl border border-slate-100/90 shadow-sm space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              Project Documents
+            </h3>
+            <p className="text-xs text-slate-500">
+              Centralized document workspace, nested folders, version history, and previews for {project.name}
+            </p>
+          </div>
+          <Link
+            to={`${ROUTES.FILES}?view=projects&projectId=${projectId}`}
+            className="text-xs font-bold text-primary hover:underline shrink-0"
+          >
+            Open Full Drive
+          </Link>
+        </div>
+        <DriveWorkspace
+          embedded
+          fixedProjectId={projectId}
+          fixedProjectName={project.name}
         />
       </div>
 
