@@ -9,16 +9,16 @@ export const AuthFormAlert = ({ message, isPending = false }) => {
 
   return (
     <div
-      className={`p-3.5 rounded-2xl text-xs sm:text-sm font-medium flex items-start gap-2.5 transition-all ${
+      className={`p-3 rounded-lg text-xs font-medium flex items-start gap-2.5 transition-all text-left ${
         isPending
           ? "bg-amber-50 text-amber-800 border border-amber-200"
-          : "bg-red-50 text-red-600 border border-red-200"
+          : "bg-rose-50 text-rose-700 border border-rose-200"
       }`}
     >
       {isPending ? (
-        <Clock size={18} className="text-amber-600 shrink-0 mt-0.5" />
+        <Clock size={16} className="text-amber-600 shrink-0 mt-0.5" />
       ) : (
-        <AlertCircle size={18} className="text-red-500 shrink-0 mt-0.5" />
+        <AlertCircle size={16} className="text-rose-500 shrink-0 mt-0.5" />
       )}
       <div className="flex-1 leading-snug">
         <p>{message}</p>

@@ -15,7 +15,9 @@ export const GoogleLoginButton = ({
   disabled = false,
   text = "continue_with",
 }) => {
+  const containerRef = useRef(null);
   const buttonRef = useRef(null);
+  const renderedWidthRef = useRef(0);
   const [isReady, setIsReady] = useState(false);
   const callbacksRef = useRef({ onSuccess, onError });
 
@@ -34,6 +36,7 @@ export const GoogleLoginButton = ({
     }
 
     let checkInterval = null;
+    let resizeObserver = null;
 
     const handleGoogleResponse = (response) => {
       if (response?.credential) {
@@ -47,7 +50,12 @@ export const GoogleLoginButton = ({
 
     activeCallback = handleGoogleResponse;
 
-    const setupGoogleButton = () => {
+    const getTargetWidth = () => {
+      const measured = containerRef.current?.clientWidth || 384;
+      return Math.min(Math.max(Math.round(measured), 220), 400);
+    };
+
+    const setupGoogleButton = (forceRender = false) => {
       if (typeof window === "undefined" || !window.google?.accounts?.id) {
         return false;
       }
@@ -66,17 +74,27 @@ export const GoogleLoginButton = ({
           isGoogleInitialized = true;
         }
 
-        // Render the button into the current container
+        const targetWidth = getTargetWidth();
+        if (
+          !forceRender &&
+          renderedWidthRef.current &&
+          Math.abs(targetWidth - renderedWidthRef.current) < 2
+        ) {
+          return true;
+        }
+
+        // Render the button into the current container at full container width
         if (buttonRef.current) {
           buttonRef.current.innerHTML = "";
           window.google.accounts.id.renderButton(buttonRef.current, {
             theme: "outline",
             size: "large",
-            width: "360",
+            width: String(targetWidth),
             text, // "signin_with" | "signup_with" | "continue_with"
             shape: "rectangular",
             logo_alignment: "center",
           });
+          renderedWidthRef.current = targetWidth;
         }
 
         setIsReady(true);
@@ -88,18 +106,30 @@ export const GoogleLoginButton = ({
       }
     };
 
-    if (!setupGoogleButton()) {
+    if (!setupGoogleButton(true)) {
       checkInterval = setInterval(() => {
-        if (setupGoogleButton()) {
+        if (setupGoogleButton(true)) {
           clearInterval(checkInterval);
           checkInterval = null;
         }
       }, 200);
     }
 
+    if (typeof ResizeObserver !== "undefined" && containerRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        if (window.google?.accounts?.id) {
+          setupGoogleButton(false);
+        }
+      });
+      resizeObserver.observe(containerRef.current);
+    }
+
     return () => {
       if (checkInterval) {
         clearInterval(checkInterval);
+      }
+      if (resizeObserver) {
+        resizeObserver.disconnect();
       }
       if (activeCallback === handleGoogleResponse) {
         activeCallback = null;
@@ -110,7 +140,7 @@ export const GoogleLoginButton = ({
   if (!env.GOOGLE_CLIENT_ID) {
     return (
       <div className="w-full flex flex-col items-center justify-center">
-        <div className="w-full max-w-90 h-11 rounded-lg border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400 font-medium px-4 text-center">
+        <div className="w-full h-10 rounded-lg border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400 font-medium px-4 text-center">
           Google Sign-In is not configured
         </div>
       </div>
@@ -118,15 +148,15 @@ export const GoogleLoginButton = ({
   }
 
   return (
-    <div className="w-full flex flex-col items-center justify-center">
+    <div ref={containerRef} className="w-full flex flex-col items-center justify-center">
       <div
         ref={buttonRef}
-        className={`w-full flex justify-center min-h-11 transition-opacity duration-200 ${
+        className={`w-full flex justify-center min-h-10 transition-opacity duration-150 ${
           disabled ? "opacity-50 pointer-events-none" : "opacity-100"
         }`}
       />
       {!isReady && (
-        <div className="w-full max-w-90 h-11 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400 font-medium">
+        <div className="w-full h-10 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400 font-medium">
           Loading Google Sign-In...
         </div>
       )}

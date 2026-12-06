@@ -5,10 +5,11 @@ import {
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
-  Loader2,
   RefreshCw,
   Send,
 } from "lucide-react";
+import { Input } from "../../../shared/components/ui/Input.jsx";
+import { Button } from "../../../shared/components/ui/Button.jsx";
 import { authService } from "../services/auth.service.js";
 import { ROUTES } from "../../../shared/constants/routes.js";
 
@@ -98,35 +99,37 @@ export const ForgotPasswordForm = () => {
   // SUCCESS STATE VIEW
   if (status === "success") {
     return (
-      <div className="space-y-6 text-center animate-in fade-in zoom-in-95 duration-200">
-        {/* Animated Green Badge */}
-        <div className="w-16 h-16 rounded-3xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center mx-auto shadow-xs">
-          <CheckCircle2 size={32} className="stroke-[2.2]" />
+      <div className="space-y-5 text-center animate-in fade-in duration-200">
+        {/* Success Badge */}
+        <div className="w-13 h-13 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/80 flex items-center justify-center mx-auto">
+          <CheckCircle2 size={26} className="stroke-[2.2]" />
         </div>
 
         <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">
             Check your email
           </h2>
-          <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+          <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
             We've sent a password reset link to{" "}
             <span className="font-semibold text-slate-800 break-all">
               {email}
             </span>
             .
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             If you don't see the email within a couple of minutes, please check
             your spam folder.
           </p>
         </div>
 
         {/* Resend Section */}
-        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100/80 text-xs">
+        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-xs">
           {resendTimer > 0 ? (
             <p className="text-slate-500 font-medium">
               Resend available in{" "}
-              <span className="text-primary font-bold">{resendTimer}s</span>
+              <span className="text-primary font-semibold">
+                {resendTimer}s
+              </span>
             </p>
           ) : (
             <div className="flex items-center justify-center gap-1.5 text-slate-600">
@@ -134,7 +137,7 @@ export const ForgotPasswordForm = () => {
               <button
                 type="button"
                 onClick={handleResend}
-                className="font-bold text-primary hover:text-primary-hover hover:underline transition-colors inline-flex items-center gap-1"
+                className="font-semibold text-primary hover:text-primary-hover hover:underline transition-colors inline-flex items-center gap-1 cursor-pointer"
               >
                 <RefreshCw size={12} />
                 <span>Click to resend</span>
@@ -144,19 +147,19 @@ export const ForgotPasswordForm = () => {
         </div>
 
         {/* Action Buttons */}
-        <div className="space-y-3 pt-2">
+        <div className="space-y-3 pt-1">
           <Link
             to={ROUTES.LOGIN}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all hover:scale-[1.01] active:scale-98"
+            className="t-surface-primary w-full h-10 px-4 rounded-lg inline-flex items-center justify-center gap-2 text-white text-sm font-medium tracking-[-0.01em] transition-all duration-150 ease-out active:scale-[0.985] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
           >
-            <ArrowLeft size={14} />
+            <ArrowLeft size={15} />
             <span>Back to Login</span>
           </Link>
 
           <button
             type="button"
             onClick={handleResetToIdle}
-            className="text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors"
+            className="text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors cursor-pointer"
           >
             Try another email address
           </button>
@@ -167,10 +170,10 @@ export const ForgotPasswordForm = () => {
 
   // DEFAULT / ERROR / LOADING FORM VIEW
   return (
-    <form onSubmit={handleSend} className="space-y-5" noValidate>
+    <form onSubmit={handleSend} className="space-y-3.5 text-left" noValidate>
       {/* Error state alert banner with retry */}
       {status === "error" && (
-        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-800 text-xs font-medium space-y-2 animate-in fade-in duration-150">
+        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium space-y-2 animate-in fade-in duration-150">
           <div className="flex items-start gap-2.5">
             <AlertCircle size={16} className="text-rose-500 shrink-0 mt-0.5" />
             <p className="leading-snug flex-1">{errorMessage}</p>
@@ -179,7 +182,7 @@ export const ForgotPasswordForm = () => {
             <button
               type="button"
               onClick={handleSend}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-[11px] transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-900 font-semibold text-[11px] transition-colors cursor-pointer"
             >
               <RefreshCw size={11} />
               <span>Try Again</span>
@@ -188,74 +191,43 @@ export const ForgotPasswordForm = () => {
         </div>
       )}
 
-      {/* Email Input */}
-      <div className="space-y-1.5 text-left">
-        <label
-          htmlFor="forgot-email"
-          className="block text-xs font-bold uppercase tracking-wider text-slate-700"
-        >
-          Email Address <span className="text-rose-500">*</span>
-        </label>
-
-        <div className="relative">
-          <Mail
-            size={16}
-            className={`absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors ${
-              validationError ? "text-rose-400" : "text-slate-400"
-            }`}
-          />
-          <input
-            id="forgot-email"
-            type="email"
-            autoFocus
-            disabled={status === "loading"}
-            placeholder="e.g. alex@cloudagentra.com"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (validationError) setValidationError("");
-              if (status === "error") setStatus("idle");
-            }}
-            className={`w-full pl-10 pr-4 py-3 rounded-2xl border text-sm font-medium transition-all ${
-              validationError
-                ? "border-rose-400 bg-rose-50/20 text-rose-900 focus:ring-2 focus:ring-rose-200 focus:border-rose-400"
-                : "border-slate-200 bg-white text-slate-900 focus:ring-2 focus:ring-primary focus:border-transparent"
-            } placeholder-slate-400 shadow-xs disabled:opacity-60 disabled:bg-slate-50`}
-          />
-        </div>
-
-        {validationError && (
-          <p className="text-xs text-rose-500 font-medium flex items-center gap-1 mt-1 animate-in fade-in">
-            <AlertCircle size={13} />
-            <span>{validationError}</span>
-          </p>
-        )}
-      </div>
+      <Input
+        id="forgot-email"
+        name="email"
+        type="email"
+        label="Email Address"
+        autoFocus
+        disabled={status === "loading"}
+        placeholder="alex@cloudagentra.com"
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          if (validationError) setValidationError("");
+          if (status === "error") setStatus("idle");
+        }}
+        icon={Mail}
+        error={validationError}
+        className="h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
+      />
 
       {/* Primary Action Button: Send Reset Link */}
-      <button
-        type="submit"
-        disabled={status === "loading"}
-        className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all disabled:opacity-60 disabled:pointer-events-none"
-      >
-        {status === "loading" ? (
-          <>
-            <Loader2 size={16} className="animate-spin" />
-            <span>Sending Reset Link...</span>
-          </>
-        ) : (
-          <>
-            <Send size={14} />
-            <span>Send Reset Link</span>
-          </>
-        )}
-      </button>
+      <div className="pt-1">
+        <Button
+          type="submit"
+          disabled={status === "loading"}
+          loading={status === "loading"}
+          leftIcon={Send}
+          className="w-full h-10 rounded-lg text-sm font-medium"
+        >
+          {status === "loading" ? "Sending Reset Link..." : "Send Reset Link"}
+        </Button>
+      </div>
 
       {/* Secondary Action: Back to Login */}
-      <div className="pt-2 flex items-center justify-center">
+      <div className="pt-1.5 flex items-center justify-center">
         <Link
           to={ROUTES.LOGIN}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-primary transition-colors py-1 group"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-primary transition-colors py-1 group"
         >
           <ArrowLeft
             size={14}

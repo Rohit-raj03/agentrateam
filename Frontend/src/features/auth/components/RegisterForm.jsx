@@ -73,7 +73,7 @@ export const RegisterForm = () => {
       <AuthFormAlert message={errors.form} isPending={errors.isPending} />
 
       {/* Email / Password Registration Form */}
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <Input
           label="Full Name"
           name="name"
@@ -82,6 +82,7 @@ export const RegisterForm = () => {
           onChange={handleChange}
           icon={User}
           error={errors.name}
+          className="h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
         />
         <Input
           label="Email Address"
@@ -92,6 +93,7 @@ export const RegisterForm = () => {
           onChange={handleChange}
           icon={Mail}
           error={errors.email}
+          className="h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
         />
         <Input
           label="Password"
@@ -103,24 +105,27 @@ export const RegisterForm = () => {
           icon={Lock}
           showPasswordToggle={true}
           error={errors.password}
+          className="h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
         />
-        <Button
-          type="submit"
-          className="w-full bg-primary hover:bg-primary-hover"
-          disabled={loading}
-        >
-          {loading ? "Creating account..." : "Create Account"}
-        </Button>
+        <div className="pt-1">
+          <Button
+            type="submit"
+            loading={loading}
+            disabled={loading}
+            className="w-full h-10 rounded-lg text-sm font-medium"
+          >
+            {loading ? "Creating account..." : "Create Account"}
+          </Button>
+        </div>
       </form>
 
       {/* Clean Divider */}
-      <div className="relative my-4 flex items-center justify-center">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-slate-200" />
-        </div>
-        <div className="relative bg-white px-3 text-xs uppercase text-slate-400 font-semibold tracking-wider">
+      <div className="flex items-center gap-3 py-1">
+        <div className="h-px flex-1 bg-slate-200" />
+        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
           Or sign up with
-        </div>
+        </span>
+        <div className="h-px flex-1 bg-slate-200" />
       </div>
 
       {/* Google OAuth Sign-Up Button at Bottom */}
@@ -131,11 +136,11 @@ export const RegisterForm = () => {
         disabled={loading}
       />
 
-      <div className="text-center text-sm text-slate-500 pt-2">
+      <div className="text-center text-sm text-slate-500 pt-1">
         Already have an account?{" "}
         <Link
           to={ROUTES.LOGIN}
-          className="text-indigo-600 font-semibold hover:underline"
+          className="text-primary hover:text-primary-hover font-semibold hover:underline transition-colors"
         >
           Sign In
         </Link>
