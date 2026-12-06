@@ -1,70 +1,137 @@
-import React from 'react';
+import React, { forwardRef } from "react";
+import { Loader2 } from "lucide-react";
 
 /**
- * Shared Button Component
- * Highly flexible: preserves default variants and sizes, while allowing
- * custom `className` properties (such as rounded-2xl, px-5, py-2.5, font-bold, text-xs)
- * to smoothly take full precedence without style collisions.
+- Shared Tactile Button Component ("t-surface" Soft 3D Aesthetic)
+- Preserves default tactile variants and sizes, while allowing custom `className`
+- overrides (radius, padding, typography, custom backgrounds) without collisions.
  */
-export const Button = ({
-  children,
-  variant = 'primary',
-  size = 'md',
-  className = '',
-  disabled = false,
-  onClick,
-  type = 'button',
-  ...props
-}) => {
-  const custom = className || '';
+const renderButtonIcon = (IconOrNode) => {
+  if (!IconOrNode) return null;
+  if (React.isValidElement(IconOrNode)) return IconOrNode;
+  const Icon = IconOrNode;
+  return <Icon className="h-4 w-4 shrink-0 opacity-90" aria-hidden="true" />;
+};
+
+export const Button = forwardRef(function Button(
+  {
+    children,
+    variant = "primary",
+    size = "md",
+    className = "",
+    disabled = false,
+    loading = false,
+    leftIcon,
+    rightIcon,
+    onClick,
+    type = "button",
+    ...props
+  },
+  ref,
+) {
+  const custom = className || "";
+  const isDisabled = disabled || loading;
 
   // Detect if caller provided custom overrides in className
-  const hasCustomRadius = /\brounded(-\w+)?\b/.test(custom);
-  const hasCustomPadding = /\b(p[xye-]?-\d+|p-\d+)\b/.test(custom);
-  const hasCustomTextSize = /\btext-(xs|sm|base|lg|xl|2xl)\b/.test(custom);
-  const hasCustomFontWeight = /\bfont-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black)\b/.test(custom);
-  const hasCustomShadow = /\bshadow(-\w+)?\b/.test(custom);
-  const hasCustomBg = /\bbg-\S+/.test(custom);
+  const hasCustomRadius = /\brounded(?:-[^\s[\]]+|-\[[^\]]+\])?\b/.test(custom);
+  const hasCustomPadding = /\b(?:p|px|py|ps|pe|pt|pr|pb|pl)-[^\s]+\b/.test(
+    custom,
+  );
+  const hasCustomTextSize = /\btext-(?:xs|sm|base|lg|xl|2xl)\b/.test(custom);
+  const hasCustomFontWeight =
+    /\bfont-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)\b/.test(
+      custom,
+    );
+  const bgTokens = custom.match(/\bbg-[^\s]+\b/g) || [];
+  const hasNonPrimaryCustomBg = bgTokens.some(
+    (token) => token !== "bg-primary" && !token.startsWith("bg-primary-"),
+  );
 
-  // Base classes: only inject defaults if not overridden
+  // Base classes: tactile micro-interactions, crisp focus ring, and restrained geometry
   const baseClasses = [
-    'inline-flex items-center justify-center transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer',
-    !hasCustomFontWeight && 'font-medium',
-    !hasCustomRadius && 'rounded-xl',
-  ].filter(Boolean).join(' ');
+    "inline-flex items-center justify-center select-none",
+    "transition-all duration-150 ease-out",
+    "tracking-[-0.01em]",
+    "focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30",
+    "enabled:active:scale-[0.985]",
+    "disabled:opacity-55 disabled:cursor-not-allowed",
+    "cursor-pointer",
+    !hasCustomFontWeight && "font-medium",
+    !hasCustomRadius && "rounded-lg",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const variants = {
-    primary: [
-      !hasCustomBg && 'bg-primary text-white hover:bg-primary-hover focus:ring-primary',
-      !hasCustomShadow && 'shadow-sm',
-    ].filter(Boolean).join(' '),
-    secondary: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 focus:ring-slate-300',
-    danger: 'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500',
-    ghost: 'text-slate-600 hover:bg-slate-100 focus:ring-slate-300',
+    primary: !hasNonPrimaryCustomBg
+      ? "t-surface-primary text-white"
+      : "text-white",
+    secondary: "t-surface-neutral text-slate-700 dark:text-slate-200",
+    subtle: [
+      "bg-primary-light text-primary-hover border border-primary-subtle bg-clip-padding",
+      "shadow-[inset_0_1px_0_#ffffff,inset_0_-1px_2px_rgba(63,150,253,0.1)]",
+      "enabled:hover:bg-primary-subtle",
+      "dark:bg-primary/15 dark:text-[#93c5fd] dark:border-primary/30",
+      "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),inset_0_-1px_2px_rgba(0,0,0,0.25)]",
+      "dark:enabled:hover:bg-primary/25",
+    ].join(" "),
+    danger: "t-surface-danger text-white focus-visible:ring-rose-500/30",
+    ghost: [
+      "border border-transparent bg-transparent text-slate-600",
+      "enabled:hover:bg-slate-100/80 enabled:hover:text-slate-900",
+      "dark:text-slate-300 dark:enabled:hover:bg-white/[0.06] dark:enabled:hover:text-white",
+    ].join(" "),
   };
 
   const sizes = {
-    sm: [!hasCustomPadding && 'px-3 py-1.5', !hasCustomTextSize && 'text-xs'].filter(Boolean).join(' '),
-    md: [!hasCustomPadding && 'px-4 py-2', !hasCustomTextSize && 'text-sm'].filter(Boolean).join(' '),
-    lg: [!hasCustomPadding && 'px-5 py-2.5', !hasCustomTextSize && 'text-base'].filter(Boolean).join(' '),
+    sm: [
+      "gap-1.5",
+      !hasCustomPadding && "px-3 py-1.5",
+      !hasCustomTextSize && "text-xs",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    md: [
+      "gap-2",
+      !hasCustomPadding && "px-4 py-2",
+      !hasCustomTextSize && "text-sm",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    lg: [
+      "gap-2",
+      !hasCustomPadding && "px-5 py-2.5",
+      !hasCustomTextSize && "text-base",
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 
   const appliedVariant = variants[variant] || variants.primary;
   const appliedSize = sizes[size] || sizes.md;
 
-  const finalClassName = [baseClasses, appliedVariant, appliedSize, custom].filter(Boolean).join(' ');
+  const finalClassName = [baseClasses, appliedVariant, appliedSize, custom]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <button
+      ref={ref}
       type={type}
-      disabled={disabled}
+      disabled={isDisabled}
       onClick={onClick}
       className={finalClassName}
       {...props}
     >
+      {loading ? (
+        <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+      ) : (
+        renderButtonIcon(leftIcon)
+      )}
       {children}
+      {!loading && renderButtonIcon(rightIcon)}
     </button>
   );
-};
+});
 
 export default Button;
