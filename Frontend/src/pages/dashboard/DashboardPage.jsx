@@ -1,78 +1,209 @@
-import React from "react";
-import { TaskMetricCards } from "../../features/tasks/components/TaskMetricCards.jsx";
-import { TaskActivityChart } from "../../features/tasks/components/TaskActivityChart.jsx";
-import { TaskRecentList } from "../../features/tasks/components/TaskRecentList.jsx";
-import { TodayScheduleWidget } from "../../features/dashboard/components/TodayScheduleWidget.jsx";
-import { MessagesWidget } from "../../features/dashboard/components/MessagesWidget.jsx";
-import { NewTaskWidget } from "../../features/dashboard/components/NewTaskWidget.jsx";
+import React, { useState, useMemo, useRef, useCallback } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { StatsOverviewCards } from "../../features/dashboard/components/StatsOverviewCards.jsx";
+import { CompletionVelocityChart } from "../../features/dashboard/components/CompletionVelocityChart.jsx";
+import { AssignedTasksList } from "../../features/dashboard/components/AssignedTasksList.jsx";
+import { ScheduleRightRail } from "../../features/dashboard/components/ScheduleRightRail.jsx";
+import { Button } from "../../shared/components/ui/Button.jsx";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
 import { usePersonalDashboard } from "../../features/dashboard/hooks/usePersonalDashboard.js";
+import { useTasks } from "../../features/tasks/hooks/useTasks.js";
+import { useProjects } from "../../features/projects/hooks/useProjects.js";
+import { useNotifications } from "../../features/notifications/hooks/useNotifications.js";
 import { useDynamicGreeting } from "../../shared/hooks/useDynamicGreeting.js";
+import { openTaskOverview } from "../../features/tasks/store/taskSlice.js";
+import { ROUTES } from "../../shared/constants/routes.js";
+import {
+  computeProjectMetrics,
+  computeTaskMetrics,
+} from "../../features/dashboard/utils/dashboardMetrics.js";
 
 /**
  * Presentation Layer: DashboardPage
  * Layer: pages/dashboard/
- * Responsibility: Personal Workspace Dashboard for every authenticated user (Admin, Manager, and Member).
- * Displays strictly user-scoped tasks, schedules, completion statistics, and recent activities.
+ * Responsibility: Personal Employee Dashboard (/dashboard) displaying strictly
+ * user-scoped projects, assigned tasks, completion velocity, schedule, and activities.
  */
 export const DashboardPage = () => {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const tasksSectionRef = useRef(null);
+
   const { user } = useAuth();
-  const { dashboardData, loading: dashboardLoading } = usePersonalDashboard();
+  const {
+    dashboardData,
+    loading: dashboardLoading,
+    error: dashboardError,
+    refreshDashboard,
+  } = usePersonalDashboard();
+  const {
+    allTasks = [],
+    loading: tasksLoading,
+    addTask,
+  } = useTasks();
+  const { allProjects = [], loading: projectsLoading } = useProjects();
+  const {
+    notifications = [],
+    unreadCount = 0,
+    markAsRead,
+  } = useNotifications();
   const greeting = useDynamicGreeting();
+
+  const [activeTaskFilter, setActiveTaskFilter] = useState("ALL");
+  const overviewTask = useSelector((state) => state.tasks?.overviewTask);
+  const selectedTaskId =
+    typeof overviewTask === "string"
+      ? overviewTask
+      : overviewTask?.id || overviewTask?._id || null;
 
   const firstName = (user?.name || user?.username || "there").split(" ")[0];
 
+  const effectiveProjects = useMemo(() => {
+    if (allProjects.length > 0 || !projectsLoading) {
+      return allProjects;
+    }
+    return Array.isArray(dashboardData?.myProjectProgress)
+      ? dashboardData.myProjectProgress
+      : [];
+  }, [allProjects, projectsLoading, dashboardData?.myProjectProgress]);
+
+  const projectMetrics = useMemo(
+    () => computeProjectMetrics(effectiveProjects, dashboardData?.summary),
+    [effectiveProjects, dashboardData?.summary]
+  );
+
+  const taskMetrics = useMemo(
+    () =>
+      computeTaskMetrics({
+        allTasks,
+        user,
+        summary: dashboardData?.summary,
+        tasksLoading,
+        dueTodayFallback: dashboardData?.tasksDueToday,
+        overdueFallback: dashboardData?.myOverdueTasks,
+      }),
+    [
+      allTasks,
+      user,
+      dashboardData?.summary,
+      dashboardData?.tasksDueToday,
+      dashboardData?.myOverdueTasks,
+      tasksLoading,
+    ]
+  );
+
+  const handleSelectFilterFromKpi = useCallback((filterId) => {
+    setActiveTaskFilter(filterId);
+    tasksSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  }, []);
+
+  const handleOpenTask = useCallback(
+    (taskOrId) => {
+      if (!taskOrId) return;
+      dispatch(openTaskOverview(taskOrId));
+    },
+    [dispatch]
+  );
+
+  const handleCreateQuickTask = useCallback(
+    async (taskPayload) => {
+      const created = await addTask(taskPayload);
+      refreshDashboard?.().catch(() => {});
+      return created;
+    },
+    [addTask, refreshDashboard]
+  );
+
   return (
     <div className="max-w-400 mx-auto space-y-6">
-      {/* Personalized Dashboard Greeting Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-6 py-4 rounded-3xl border border-slate-100/90 shadow-2xs">
+      {/* Dynamic Greeting Header */}
+      <div className="bg-surface-card px-6 py-5 rounded-2xl border border-border-default shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
             {greeting}, {firstName}
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Your personal workspace — showing your projects, assigned tasks, deadlines, and activity.
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
+            {taskMetrics.pendingCount} pending{" "}
+            {taskMetrics.pendingCount === 1 ? "task" : "tasks"} across{" "}
+            {projectMetrics.totalProjects}{" "}
+            {projectMetrics.totalProjects === 1 ? "project" : "projects"}
           </p>
         </div>
-
-        {/* Reserved space on right for future weather widget */}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
-        {/* Left / Center Main Section */}
+      {/* Non-blocking API Error Alert */}
+      {dashboardError && !dashboardData && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{dashboardError}</span>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={RefreshCw}
+            onClick={() => refreshDashboard()}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {/* Top 4-Card KPI Strip */}
+      <StatsOverviewCards
+        projectMetrics={projectMetrics}
+        taskMetrics={taskMetrics}
+        activeTaskFilter={activeTaskFilter}
+        onSelectFilter={handleSelectFilterFromKpi}
+        loading={dashboardLoading && tasksLoading && projectsLoading}
+      />
+
+      {/* Main Two-Column Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Left / Center Workspace */}
         <div className="xl:col-span-8 space-y-6">
-          {/* 1. Top KPI Cards (Server-calculated personal metrics) */}
-          <TaskMetricCards summary={dashboardData?.summary} />
-
-          {/* 2. My Task Completion Statistics */}
-          <TaskActivityChart
+          <CompletionVelocityChart
+            tasks={taskMetrics.myTasks}
             serverStats={dashboardData?.taskCompletionStats}
-            completionRate={dashboardData?.summary?.completionRate}
+            taskDonePercent={taskMetrics.taskDonePercent}
+            loading={dashboardLoading && tasksLoading}
           />
 
-          {/* 3. Assigned & Recent Tasks Feed (All Mine, Due Today, Overdue, Completed) */}
-          <TaskRecentList
-            dueTodayTasks={dashboardData?.tasksDueToday}
-            overdueTasks={dashboardData?.myOverdueTasks}
-          />
+          <div ref={tasksSectionRef}>
+            <AssignedTasksList
+              categorized={taskMetrics.categorized}
+              activeFilter={activeTaskFilter}
+              selectedTaskId={selectedTaskId}
+              onFilterChange={setActiveTaskFilter}
+              onTaskClick={handleOpenTask}
+              loading={tasksLoading && dashboardLoading}
+            />
+          </div>
         </div>
 
-        {/* Right Column / Sidebar Widgets */}
-        <div className="xl:col-span-4 space-y-8 pl-0 xl:pl-2">
-          {/* 1. Tasks Due Today & Upcoming Deadlines */}
-          <TodayScheduleWidget
-            dueTodayTasks={dashboardData?.tasksDueToday}
-            upcomingDeadlines={dashboardData?.upcomingDeadlines}
-          />
-
-          {/* 2. My Recent Activities & Notifications */}
-          <MessagesWidget
-            recentActivities={dashboardData?.myRecentActivities}
+        {/* Right Rail */}
+        <div className="xl:col-span-4">
+          <ScheduleRightRail
+            user={user}
+            tasks={taskMetrics.myTasks}
+            projects={effectiveProjects}
+            dueTodayFallback={dashboardData?.tasksDueToday}
+            upcomingFallback={dashboardData?.upcomingDeadlines}
+            notifications={notifications}
+            unreadCount={unreadCount}
+            recentActivitiesFallback={dashboardData?.myRecentActivities}
             loading={dashboardLoading}
+            onOpenTask={handleOpenTask}
+            onOpenTimeline={() => navigate(ROUTES.TIMELINE)}
+            onCreateQuickTask={handleCreateQuickTask}
+            onMarkNotificationRead={markAsRead}
+            onNavigate={navigate}
           />
-
-          {/* 3. Quick Personal Task Creator */}
-          <NewTaskWidget />
         </div>
       </div>
     </div>
