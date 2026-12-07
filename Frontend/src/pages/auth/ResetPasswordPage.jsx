@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle2, ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import { Input } from "../../shared/components/ui/Input.jsx";
 import { Button } from "../../shared/components/ui/Button.jsx";
+import { InlineAlert } from "../../shared/components/ui/InlineAlert.jsx";
 import { AuthCardLayout } from "../../features/auth/components/AuthCardLayout.jsx";
-import { AuthFormAlert } from "../../features/auth/components/AuthFormAlert.jsx";
+import { AuthSuccessState } from "../../features/auth/components/AuthSuccessState.jsx";
 import { authService } from "../../features/auth/services/auth.service.js";
 import { ROUTES } from "../../shared/constants/routes.js";
 import { BRAND } from "../../shared/constants/branding.js";
@@ -60,36 +61,19 @@ export const ResetPasswordPage = () => {
       subtitle={`Choose a strong, secure new password for your ${BRAND.COMPANY_NAME} account.`}
     >
       {success ? (
-        <div className="space-y-5 text-center animate-in fade-in duration-200">
-          <div className="w-13 h-13 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/80 flex items-center justify-center mx-auto">
-            <CheckCircle2 size={26} className="stroke-[2.2]" />
-          </div>
-
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-              Password Reset Successfully!
-            </h2>
-            <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
-              Your password has been securely updated. You can now sign in with
-              your new password.
-            </p>
-          </div>
-
-          <Link
-            to={ROUTES.LOGIN}
-            className="t-surface-primary w-full h-10 px-4 rounded-lg inline-flex items-center justify-center gap-2 text-white text-sm font-medium tracking-[-0.01em] transition-all duration-150 ease-out active:scale-[0.985] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
-          >
-            <span>Proceed to Login</span>
-          </Link>
-        </div>
+        <AuthSuccessState
+          title="Password Reset Successfully!"
+          description="Your password has been securely updated. You can now sign in with your new password."
+          primaryLabel="Proceed to Login"
+        />
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          <AuthFormAlert message={error} />
+          <InlineAlert variant="error" message={error} />
 
           {!token && (
-            <AuthFormAlert
+            <InlineAlert
+              variant="warning"
               message="No reset token found in URL. Please use the link sent to your email."
-              isPending={true}
             />
           )}
 
@@ -131,7 +115,7 @@ export const ResetPasswordPage = () => {
           <div className="text-center pt-1.5">
             <Link
               to={ROUTES.LOGIN}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-primary transition-colors py-1 group"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-primary transition-colors py-1 px-2 rounded-md group focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               <ArrowLeft
                 size={14}

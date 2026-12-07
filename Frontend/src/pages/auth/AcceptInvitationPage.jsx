@@ -47,7 +47,9 @@ export const AcceptInvitationPage = () => {
 
     const verify = async () => {
       if (!token || !token.trim()) {
-        setVerificationError("No invitation token provided. Please use the complete link from your invitation email.");
+        setVerificationError(
+          "No invitation token provided. Please use the complete link from your invitation email.",
+        );
         setVerifying(false);
         return;
       }
@@ -111,11 +113,13 @@ export const AcceptInvitationPage = () => {
       const authPayload = res?.accessToken || res?.token ? res : res?.data;
       if (authPayload?.accessToken || authPayload?.token) {
         dispatch(loginSuccess(authPayload));
-        showToast.success("Account activated successfully! Welcome to your team.");
+        showToast.success(
+          "Account activated successfully! Welcome to your team.",
+        );
         navigate(ROUTES.DASHBOARD, { replace: true });
       } else {
         showToast.success(
-          "Account activated successfully! Please sign in with your password."
+          "Account activated successfully! Please sign in with your password.",
         );
         navigate(ROUTES.LOGIN, {
           replace: true,
@@ -152,13 +156,11 @@ export const AcceptInvitationPage = () => {
         if (authPayload?.accessToken || authPayload?.token) {
           dispatch(loginSuccess(authPayload));
           showToast.success(
-            "Invitation accepted via Google! Welcome to your team."
+            "Invitation accepted via Google! Welcome to your team.",
           );
           navigate(ROUTES.DASHBOARD, { replace: true });
         } else {
-          showToast.success(
-            "Account activated successfully! Please sign in."
-          );
+          showToast.success("Account activated successfully! Please sign in.");
           navigate(ROUTES.LOGIN, {
             replace: true,
             state: { email: invitationData?.email, accepted: true },
@@ -179,7 +181,7 @@ export const AcceptInvitationPage = () => {
         setSubmitting(false);
       }
     },
-    [token, invitationData, dispatch, navigate]
+    [token, invitationData, dispatch, navigate],
   );
 
   const handleGoogleError = useCallback((err) => {
@@ -199,7 +201,8 @@ export const AcceptInvitationPage = () => {
           {BRAND.COMPANY_NAME}
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Complete your onboarding &amp; join your {BRAND.PRODUCT_NAME} workspace
+          Complete your onboarding &amp; join your {BRAND.PRODUCT_NAME}{" "}
+          workspace
         </p>
       </div>
 
@@ -208,7 +211,10 @@ export const AcceptInvitationPage = () => {
           {/* State 1: Verifying Token */}
           {verifying && (
             <div className="py-12 text-center space-y-3">
-              <Loader2 size={36} className="animate-spin text-primary mx-auto" />
+              <Loader2
+                size={36}
+                className="animate-spin text-primary mx-auto"
+              />
               <h3 className="text-base font-semibold text-slate-800">
                 Verifying your invitation...
               </h3>

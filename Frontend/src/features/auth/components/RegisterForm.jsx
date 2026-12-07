@@ -4,7 +4,10 @@ import { User, Mail, Lock } from "lucide-react";
 import { Input } from "../../../shared/components/ui/Input.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { useAuth } from "../hooks/useAuth.js";
-import { validateRegister, parseAuthFormError } from "../validation/auth.schema.js";
+import {
+  validateRegister,
+  parseAuthFormError,
+} from "../validation/auth.schema.js";
 import { ROUTES } from "../../../shared/constants/routes.js";
 import { GoogleLoginButton } from "./GoogleLoginButton.jsx";
 import { AuthFormAlert } from "./AuthFormAlert.jsx";
@@ -55,10 +58,15 @@ export const RegisterForm = () => {
         await loginWithGoogle(credential);
         navigate(ROUTES.DASHBOARD);
       } catch (err) {
-        setErrors(parseAuthFormError(err, "Google registration failed. Please try again."));
+        setErrors(
+          parseAuthFormError(
+            err,
+            "Google registration failed. Please try again.",
+          ),
+        );
       }
     },
-    [loginWithGoogle, navigate]
+    [loginWithGoogle, navigate],
   );
 
   const handleGoogleError = useCallback((err) => {
@@ -140,7 +148,7 @@ export const RegisterForm = () => {
         Already have an account?{" "}
         <Link
           to={ROUTES.LOGIN}
-          className="text-primary hover:text-primary-hover font-semibold hover:underline transition-colors"
+          className="text-primary hover:text-primary-hover font-semibold hover:underline transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
         >
           Sign In
         </Link>

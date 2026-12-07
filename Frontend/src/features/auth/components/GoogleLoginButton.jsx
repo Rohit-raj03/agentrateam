@@ -1,164 +1,163 @@
 import React, { useEffect, useRef, useState } from "react";
 import { env } from "../../../config/env.js";
 
-/**
- * Feature Component: GoogleLoginButton
- * Responsibility: Renders official Google Identity Services (GIS) Sign-In button
- * without any external npm packages or peer-dependency conflicts.
- */
 let isGoogleInitialized = false;
 let activeCallback = null;
+
+const BUTTON_LABELS = {
+  signin_with: "Sign in with Google",
+  signup_with: "Sign up with Google",
+  continue_with: "Continue with Google",
+};
 
 export const GoogleLoginButton = ({
   onSuccess,
   onError,
   disabled = false,
   text = "continue_with",
+  borderRadius = "rounded-lg",
+  className = "",
 }) => {
   const containerRef = useRef(null);
   const buttonRef = useRef(null);
   const renderedWidthRef = useRef(0);
   const [isReady, setIsReady] = useState(false);
+
   const callbacksRef = useRef({ onSuccess, onError });
+  callbacksRef.current = { onSuccess, onError };
+
+  const hasClientId = Boolean(env.GOOGLE_CLIENT_ID);
 
   useEffect(() => {
-    callbacksRef.current = { onSuccess, onError };
-  }, [onSuccess, onError]);
-
-  useEffect(() => {
-    if (!env.GOOGLE_CLIENT_ID) {
-      if (import.meta.env.DEV) {
-        console.warn(
-          "VITE_GOOGLE_CLIENT_ID is not configured in environment. Google Sign-In is disabled."
-        );
-      }
-      return;
-    }
+    if (!hasClientId) return;
 
     let checkInterval = null;
     let resizeObserver = null;
 
-    const handleGoogleResponse = (response) => {
-      if (response?.credential) {
-        callbacksRef.current.onSuccess?.(response.credential);
+    activeCallback = (res) => {
+      if (res?.credential) {
+        callbacksRef.current.onSuccess?.(res.credential);
       } else {
         callbacksRef.current.onError?.(
-          new Error("No credential returned from Google")
+          new Error("No credential returned from Google"),
         );
       }
     };
 
-    activeCallback = handleGoogleResponse;
-
-    const getTargetWidth = () => {
-      const measured = containerRef.current?.clientWidth || 384;
-      return Math.min(Math.max(Math.round(measured), 220), 400);
-    };
-
-    const setupGoogleButton = (forceRender = false) => {
-      if (typeof window === "undefined" || !window.google?.accounts?.id) {
+    const renderGoogleBtn = (force = false) => {
+      const googleId = window.google?.accounts?.id;
+      if (!googleId || !containerRef.current || !buttonRef.current)
         return false;
-      }
 
       try {
-        // Initialize Google Identity Services only ONCE per application session
         if (!isGoogleInitialized) {
-          window.google.accounts.id.initialize({
+          googleId.initialize({
             client_id: env.GOOGLE_CLIENT_ID,
-            callback: (res) => {
-              activeCallback?.(res);
-            },
+            callback: (res) => activeCallback?.(res),
             auto_select: false,
             cancel_on_tap_outside: true,
           });
           isGoogleInitialized = true;
         }
 
-        const targetWidth = getTargetWidth();
-        if (
-          !forceRender &&
-          renderedWidthRef.current &&
-          Math.abs(targetWidth - renderedWidthRef.current) < 2
-        ) {
+        const measured = containerRef.current.clientWidth || 384;
+        const targetWidth = Math.min(Math.max(Math.round(measured), 220), 400);
+
+        if (!force && Math.abs(targetWidth - renderedWidthRef.current) < 2) {
           return true;
         }
 
-        // Render the button into the current container at full container width
-        if (buttonRef.current) {
-          buttonRef.current.innerHTML = "";
-          window.google.accounts.id.renderButton(buttonRef.current, {
-            theme: "outline",
-            size: "large",
-            width: String(targetWidth),
-            text, // "signin_with" | "signup_with" | "continue_with"
-            shape: "rectangular",
-            logo_alignment: "center",
-          });
-          renderedWidthRef.current = targetWidth;
-        }
+        buttonRef.current.innerHTML = "";
+        googleId.renderButton(buttonRef.current, {
+          theme: "outline",
+          size: "large",
+          width: String(targetWidth),
+          text,
+          shape: "rectangular",
+          logo_alignment: "center",
+        });
 
+        renderedWidthRef.current = targetWidth;
         setIsReady(true);
         return true;
       } catch (err) {
-        console.error("Failed to render Google Sign-In button:", err);
         callbacksRef.current.onError?.(err);
         return false;
       }
     };
 
-    if (!setupGoogleButton(true)) {
+    if (!renderGoogleBtn(true)) {
       checkInterval = setInterval(() => {
-        if (setupGoogleButton(true)) {
-          clearInterval(checkInterval);
-          checkInterval = null;
-        }
+        if (renderGoogleBtn(true)) clearInterval(checkInterval);
       }, 200);
     }
 
     if (typeof ResizeObserver !== "undefined" && containerRef.current) {
-      resizeObserver = new ResizeObserver(() => {
-        if (window.google?.accounts?.id) {
-          setupGoogleButton(false);
-        }
-      });
+      resizeObserver = new ResizeObserver(() => renderGoogleBtn(false));
       resizeObserver.observe(containerRef.current);
     }
 
     return () => {
-      if (checkInterval) {
-        clearInterval(checkInterval);
-      }
-      if (resizeObserver) {
-        resizeObserver.disconnect();
-      }
-      if (activeCallback === handleGoogleResponse) {
-        activeCallback = null;
-      }
+      clearInterval(checkInterval);
+      resizeObserver?.disconnect();
+      activeCallback = null;
     };
-  }, [text]);
+  }, [text, hasClientId]);
 
-  if (!env.GOOGLE_CLIENT_ID) {
-    return (
-      <div className="w-full flex flex-col items-center justify-center">
-        <div className="w-full h-10 rounded-lg border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400 font-medium px-4 text-center">
-          Google Sign-In is not configured
-        </div>
-      </div>
-    );
-  }
+  const label = !hasClientId
+    ? "Google Sign-In is not configured"
+    : !isReady
+      ? "Loading Google Sign-In..."
+      : BUTTON_LABELS[text] || BUTTON_LABELS.continue_with;
 
   return (
-    <div ref={containerRef} className="w-full flex flex-col items-center justify-center">
+    <div
+      ref={containerRef}
+      className={`group relative w-full h-10 overflow-hidden select-none transition-all ${borderRadius} ${
+        disabled || !hasClientId ? "opacity-50 pointer-events-none" : ""
+      }`}
+    >
       <div
-        ref={buttonRef}
-        className={`w-full flex justify-center min-h-10 transition-opacity duration-150 ${
-          disabled ? "opacity-50 pointer-events-none" : "opacity-100"
-        }`}
-      />
-      {!isReady && (
-        <div className="w-full h-10 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400 font-medium">
-          Loading Google Sign-In...
-        </div>
+        className={`w-full h-full flex items-center justify-center gap-2.5 px-4 text-sm font-medium border transition-colors pointer-events-none ${borderRadius} ${
+          !hasClientId
+            ? "border-dashed border-slate-200 bg-slate-50 text-xs text-slate-400"
+            : "border-slate-300 bg-white text-slate-700 group-hover:bg-slate-50"
+        } ${className}`}
+      >
+        {hasClientId && isReady && (
+          <svg
+            className="w-4 h-4 shrink-0"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              fill="#4285F4"
+              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+            />
+          </svg>
+        )}
+        <span className={!isReady ? "text-xs text-slate-400" : ""}>
+          {label}
+        </span>
+      </div>
+
+      {hasClientId && (
+        <div
+          ref={buttonRef}
+          className="absolute inset-0 flex items-center justify-center opacity-[0.001] cursor-pointer"
+        />
       )}
     </div>
   );

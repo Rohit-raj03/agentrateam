@@ -4,7 +4,10 @@ import { Mail, Lock, User } from "lucide-react";
 import { Input } from "../../../shared/components/ui/Input.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { useAuth } from "../hooks/useAuth.js";
-import { validateLogin, parseAuthFormError } from "../validation/auth.schema.js";
+import {
+  validateLogin,
+  parseAuthFormError,
+} from "../validation/auth.schema.js";
 import { ROUTES } from "../../../shared/constants/routes.js";
 import { GoogleLoginButton } from "./GoogleLoginButton.jsx";
 import { AuthFormAlert } from "./AuthFormAlert.jsx";
@@ -46,10 +49,12 @@ export const LoginForm = () => {
         await loginWithGoogle(credential);
         navigate(ROUTES.DASHBOARD);
       } catch (err) {
-        setErrors(parseAuthFormError(err, "Google sign in failed. Please try again."));
+        setErrors(
+          parseAuthFormError(err, "Google sign in failed. Please try again."),
+        );
       }
     },
-    [loginWithGoogle, navigate]
+    [loginWithGoogle, navigate],
   );
 
   const handleGoogleError = useCallback((err) => {

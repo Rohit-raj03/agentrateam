@@ -19,7 +19,7 @@ export const AuthBrandFooter = ({ showSecurityNote = true, className = "" }) => 
           href={BRAND.COMPANY_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-bold text-slate-700 hover:text-primary transition-colors"
+          className="font-bold text-slate-700 hover:text-primary transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
         >
           {BRAND.COMPANY_NAME}
         </a>
