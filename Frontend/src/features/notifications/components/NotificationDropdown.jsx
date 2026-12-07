@@ -1,7 +1,11 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
+  Activity,
   Bell,
+  Check,
   CheckCheck,
+  FileText,
+  Plus,
   RefreshCw,
   History,
   AtSign,
@@ -22,48 +26,109 @@ const TYPE_META = {
   assignment: {
     label: "Assigned",
     icon: UserPlus,
-    badgeClass: "bg-indigo-50 text-indigo-700",
+    badgeClass: "bg-[var(--color-primary)]/10 text-[var(--color-primary)]",
+    miniIcon: UserPlus,
+    miniBgClass: "bg-[var(--color-primary)] text-white",
+    systemIcon: FileText,
   },
   mention: {
     label: "Mention",
     icon: AtSign,
     badgeClass: "bg-amber-50 text-amber-700",
+    miniIcon: Activity,
+    miniBgClass: "bg-slate-700 text-white",
+    systemIcon: FileText,
   },
   comment: {
     label: "Comment",
     icon: MessageSquare,
     badgeClass: "bg-sky-50 text-sky-700",
+    miniIcon: Activity,
+    miniBgClass: "bg-slate-700 text-white",
+    systemIcon: FileText,
   },
   status_change: {
     label: "Status",
     icon: CheckCircle2,
     badgeClass: "bg-emerald-50 text-emerald-700",
+    miniIcon: Check,
+    miniBgClass: "bg-emerald-500 text-white",
+    systemIcon: CheckCircle2,
   },
   project_invite: {
     label: "Project",
     icon: FolderPlus,
-    badgeClass: "bg-purple-50 text-purple-700",
+    badgeClass: "bg-[var(--color-primary)]/10 text-[var(--color-primary)]",
+    miniIcon: Plus,
+    miniBgClass: "bg-emerald-500 text-white",
+    systemIcon: FileText,
   },
   task_created: {
     label: "Created",
     icon: CheckCircle2,
-    badgeClass: "bg-indigo-50 text-indigo-700",
+    badgeClass: "bg-[var(--color-primary)]/10 text-[var(--color-primary)]",
+    miniIcon: Plus,
+    miniBgClass: "bg-emerald-500 text-white",
+    systemIcon: CheckCircle2,
   },
   task_assigned: {
     label: "Task",
     icon: UserPlus,
-    badgeClass: "bg-slate-100 text-slate-700",
+    badgeClass: "bg-slate-100 text-slate-600",
+    miniIcon: UserPlus,
+    miniBgClass: "bg-[var(--color-primary)] text-white",
+    systemIcon: FileText,
   },
   task_deleted: {
     label: "Deleted",
     icon: Trash2,
     badgeClass: "bg-rose-50 text-rose-700",
+    miniIcon: Activity,
+    miniBgClass: "bg-slate-700 text-white",
+    systemIcon: FileText,
   },
   general: {
-    label: "Update",
+    label: "Task",
     icon: Bell,
-    badgeClass: "bg-slate-100 text-slate-700",
+    badgeClass: "bg-slate-100 text-slate-600",
+    miniIcon: Activity,
+    miniBgClass: "bg-slate-700 text-white",
+    systemIcon: FileText,
   },
+};
+
+function normalizeInlineText(text) {
+  if (typeof text !== "string") return "";
+  return text.replace(/\s+/g, " ").trim();
+}
+
+const NotificationAvatarBadge = ({ actor, meta }) => {
+  const MiniIcon = meta.miniIcon || Activity;
+  const SystemIcon = meta.systemIcon || FileText;
+
+  return (
+    <div className="relative w-10 h-10 shrink-0 mt-0.5">
+      {actor ? (
+        <Avatar
+          src={actor.avatar}
+          name={actor.name}
+          email={actor.email}
+          size="md"
+          className="w-10 h-10"
+        />
+      ) : (
+        <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+          <SystemIcon className="w-4 h-4" aria-hidden="true" />
+        </div>
+      )}
+      <span
+        className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full ring-2 ring-white flex items-center justify-center ${meta.miniBgClass}`}
+        aria-hidden="true"
+      >
+        <MiniIcon className="w-2.5 h-2.5" />
+      </span>
+    </div>
+  );
 };
 
 function formatRelativeTime(dateInput) {
@@ -71,7 +136,10 @@ function formatRelativeTime(dateInput) {
   const date = new Date(dateInput);
   if (Number.isNaN(date.getTime())) return "";
 
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  const diffSeconds = Math.max(
+    0,
+    Math.floor((Date.now() - date.getTime()) / 1000),
+  );
   if (diffSeconds < 60) return "Just now";
   const diffMinutes = Math.floor(diffSeconds / 60);
   if (diffMinutes < 60) return `${diffMinutes}m ago`;
@@ -83,7 +151,9 @@ function formatRelativeTime(dateInput) {
 }
 
 function isSafeInternalRoute(link) {
-  return typeof link === "string" && link.startsWith("/") && !link.startsWith("//");
+  return (
+    typeof link === "string" && link.startsWith("/") && !link.startsWith("//")
+  );
 }
 
 function extractTaskIdFromLink(link) {
@@ -174,7 +244,10 @@ export const NotificationDropdown = ({ onOpen }) => {
       markAsRead(id);
     }
     setIsOpen(false);
-    const taskId = extractTaskIdFromLink(item.link) || item.relatedTask?._id || item.relatedTask?.id;
+    const taskId =
+      extractTaskIdFromLink(item.link) ||
+      item.relatedTask?._id ||
+      item.relatedTask?.id;
     if (taskId) {
       dispatch(openTaskOverview(taskId));
       return;
@@ -185,7 +258,11 @@ export const NotificationDropdown = ({ onOpen }) => {
   };
 
   const handleLogClick = (log) => {
-    if (log.source === "notification" && !log.isRead && log.id?.startsWith("notif-")) {
+    if (
+      log.source === "notification" &&
+      !log.isRead &&
+      log.id?.startsWith("notif-")
+    ) {
       markAsRead(log.id.replace("notif-", ""));
     }
     const taskId = extractTaskIdFromLink(log.link);
@@ -212,15 +289,11 @@ export const NotificationDropdown = ({ onOpen }) => {
         aria-label="Notifications"
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className={`p-2 rounded-xl transition-colors relative focus:outline-none cursor-pointer ${
-          isOpen
-            ? "text-indigo-600 bg-indigo-50/70"
-            : "text-slate-500 hover:text-indigo-600 hover:bg-slate-50"
-        }`}
+        className="t-surface-neutral w-9 h-9 rounded-lg border-0 flex items-center justify-center text-slate-600 hover:text-primary transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
       >
-        <Bell size={20} />
+        <Bell className="w-4.5 h-4.5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 min-w-4 h-4 px-1 bg-primary text-white text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-white">
+          <span className="absolute -top-0.5 -right-0.5 min-w-4.5 h-4.5 px-1 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-surface-input">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -235,9 +308,11 @@ export const NotificationDropdown = ({ onOpen }) => {
           {/* Header */}
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-slate-900">Notifications</h3>
+              <h3 className="text-sm font-bold text-slate-900">
+                Notifications
+              </h3>
               {unreadCount > 0 && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/12 text-primary">
                   {unreadCount} new
                 </span>
               )}
@@ -248,7 +323,7 @@ export const NotificationDropdown = ({ onOpen }) => {
                 <button
                   type="button"
                   onClick={markAllAsRead}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded-lg hover:bg-indigo-50 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary-hover px-2 py-1 rounded-lg hover:bg-primary/10 transition-colors cursor-pointer"
                 >
                   <CheckCheck size={13} />
                   <span>Mark all read</span>
@@ -263,7 +338,7 @@ export const NotificationDropdown = ({ onOpen }) => {
               >
                 <RefreshCw
                   size={14}
-                  className={isRefreshing ? "animate-spin text-indigo-600" : ""}
+                  className={isRefreshing ? "animate-spin text-primary" : ""}
                 />
               </button>
             </div>
@@ -271,14 +346,14 @@ export const NotificationDropdown = ({ onOpen }) => {
 
           {/* Mode Tabs: Notifications vs Member Personalized Logs */}
           <div className="px-3 pt-2.5 pb-2 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl">
+            <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveTab("notifications")}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] transition-colors cursor-pointer ${
                   activeTab === "notifications"
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-white text-slate-900 font-semibold shadow-sm"
+                    : "font-medium text-slate-500 hover:text-slate-800"
                 }`}
               >
                 <Bell size={12} />
@@ -290,10 +365,10 @@ export const NotificationDropdown = ({ onOpen }) => {
                   setActiveTab("logs");
                   fetchLogs().catch(() => {});
                 }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] transition-colors cursor-pointer ${
                   activeTab === "logs"
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-white text-slate-900 font-semibold shadow-sm"
+                    : "font-medium text-slate-500 hover:text-slate-800"
                 }`}
               >
                 <History size={12} />
@@ -305,19 +380,26 @@ export const NotificationDropdown = ({ onOpen }) => {
               <button
                 type="button"
                 onClick={() => setOnlyUnread((prev) => !prev)}
-                className={`text-[11px] font-semibold px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+                aria-pressed={onlyUnread}
+                className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full border text-xs font-medium cursor-pointer transition-colors ${
                   onlyUnread
-                    ? "bg-indigo-50 text-indigo-700"
-                    : "text-slate-500 hover:text-slate-800 hover:bg-slate-100"
+                    ? "border-primary/40 bg-primary/10 text-primary"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
                 }`}
               >
-                Unread only
+                <span
+                  className={`w-2 h-2 rounded-full transition-colors ${
+                    onlyUnread ? "bg-primary" : "bg-slate-300"
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>Unread</span>
               </button>
             )}
           </div>
 
           {/* Body List */}
-          <div className="max-h-96 overflow-y-auto divide-y divide-slate-100">
+          <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 notification-scrollbar">
             {activeTab === "notifications" ? (
               loading && visibleNotifications.length === 0 ? (
                 <div className="py-10 text-center text-xs text-slate-400">
@@ -332,7 +414,8 @@ export const NotificationDropdown = ({ onOpen }) => {
                       : "You're all caught up"}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Task assignments, mentions, comments, and status updates appear here.
+                    Task assignments, mentions, comments, and status updates
+                    appear here.
                   </p>
                 </div>
               ) : (
@@ -349,26 +432,14 @@ export const NotificationDropdown = ({ onOpen }) => {
                       onClick={() => handleNotificationClick(item)}
                       className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors cursor-pointer ${
                         isUnread
-                          ? "bg-indigo-50/40 hover:bg-indigo-50/70"
-                          : "bg-white hover:bg-slate-50"
+                          ? "bg-primary/4 hover:bg-primary/8"
+                          : "bg-white hover:bg-slate-50/90"
                       }`}
                     >
-                      <div className="shrink-0 mt-0.5">
-                        {item.sender ? (
-                          <Avatar
-                            src={item.sender.avatar}
-                            name={item.sender.name}
-                            email={item.sender.email}
-                            size="sm"
-                          />
-                        ) : (
-                          <div
-                            className={`w-8 h-8 rounded-full flex items-center justify-center ${meta.badgeClass}`}
-                          >
-                            <TypeIcon size={14} />
-                          </div>
-                        )}
-                      </div>
+                      <NotificationAvatarBadge
+                        actor={item.sender}
+                        meta={meta}
+                      />
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
@@ -379,8 +450,8 @@ export const NotificationDropdown = ({ onOpen }) => {
                             {formatRelativeTime(item.createdAt)}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-2 mt-0.5">
-                          {item.message}
+                        <p className="text-sm text-slate-600 leading-snug line-clamp-2 mt-0.5">
+                          {normalizeInlineText(item.message)}
                         </p>
                         <div className="flex items-center gap-2 mt-1.5">
                           <span
@@ -399,7 +470,7 @@ export const NotificationDropdown = ({ onOpen }) => {
 
                       {isUnread && (
                         <span
-                          className="w-2 h-2 rounded-full bg-indigo-600 shrink-0 mt-2"
+                          className="w-2 h-2 rounded-full bg-primary shrink-0 mt-2"
                           title="Unread"
                         />
                       )}
@@ -418,7 +489,8 @@ export const NotificationDropdown = ({ onOpen }) => {
                   No personal activity logs yet
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Your task updates, comments, mentions, and assignments will appear here.
+                  Your task updates, comments, mentions, and assignments will
+                  appear here.
                 </p>
               </div>
             ) : (
@@ -426,6 +498,9 @@ export const NotificationDropdown = ({ onOpen }) => {
                 const meta = TYPE_META[log.category] || TYPE_META.general;
                 const LogIcon = meta.icon;
                 const clickable = isSafeInternalRoute(log.link);
+                const actor = log.actor || log.sender || log.user || null;
+                const isUnreadLog =
+                  log.source === "notification" && !log.isRead;
 
                 return (
                   <div
@@ -440,14 +515,12 @@ export const NotificationDropdown = ({ onOpen }) => {
                       }
                     }}
                     className={`px-4 py-3 flex items-start gap-3 transition-colors ${
-                      clickable ? "hover:bg-slate-50 cursor-pointer" : ""
-                    }`}
+                      isUnreadLog
+                        ? "bg-primary/4 hover:bg-primary/8"
+                        : "bg-white hover:bg-slate-50/90"
+                    } ${clickable ? "cursor-pointer" : ""}`}
                   >
-                    <div
-                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${meta.badgeClass}`}
-                    >
-                      <LogIcon size={13} />
-                    </div>
+                    <NotificationAvatarBadge actor={actor} meta={meta} />
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
@@ -459,13 +532,14 @@ export const NotificationDropdown = ({ onOpen }) => {
                           {formatRelativeTime(log.timestamp)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-2 mt-0.5">
-                        {log.message}
+                      <p className="text-sm text-slate-600 leading-snug line-clamp-2 mt-0.5">
+                        {normalizeInlineText(log.message)}
                       </p>
                       <div className="flex items-center gap-2 mt-1.5">
                         <span
-                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${meta.badgeClass}`}
+                          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${meta.badgeClass}`}
                         >
+                          <LogIcon size={10} />
                           {meta.label}
                         </span>
                         {log.projectName && (
@@ -475,6 +549,13 @@ export const NotificationDropdown = ({ onOpen }) => {
                         )}
                       </div>
                     </div>
+
+                    {isUnreadLog && (
+                      <span
+                        className="w-2 h-2 rounded-full bg-primary shrink-0 mt-2"
+                        title="Unread"
+                      />
+                    )}
                   </div>
                 );
               })

@@ -1,4 +1,10 @@
 import toast from 'react-hot-toast';
+import { isDoNotDisturb } from './presence.js';
+
+const runIfAllowed = (fn) => {
+  if (isDoNotDisturb()) return undefined;
+  return fn();
+};
 
 /**
  * Extracts a human-friendly error message from any error shape.
@@ -22,15 +28,16 @@ export const extractErrorMessage = (err, fallback = 'Something went wrong.') => 
  */
 export const showToast = {
   // Generic primitives
-  success: (message) => toast.success(message),
+  success: (message) => runIfAllowed(() => toast.success(message)),
   error: (err, fallback = 'Something went wrong.') => {
-    return toast.error(extractErrorMessage(err, fallback));
+    return runIfAllowed(() => toast.error(extractErrorMessage(err, fallback)));
   },
-  loading: (message) => toast.loading(message),
+  loading: (message) => runIfAllowed(() => toast.loading(message)),
   dismiss: (id) => toast.dismiss(id),
 
   // Promise toast with loading -> success / error transitions
   promise: (promise, messages = {}) => {
+    if (isDoNotDisturb()) return promise;
     return toast.promise(promise, {
       loading: messages.loading || 'Loading...',
       success: messages.success || 'Success!',
@@ -40,59 +47,65 @@ export const showToast = {
 
   // Authentication Notifications
   auth: {
-    loginSuccess: () => toast.success('Welcome back!'),
+    loginSuccess: () => runIfAllowed(() => toast.success('Welcome back!')),
     loginError: (err) => {
       const msg = extractErrorMessage(err, 'Invalid email or password.');
-      return toast.error(msg === 'Login failed' ? 'Invalid email or password.' : msg);
+      return runIfAllowed(() => toast.error(msg === 'Login failed' ? 'Invalid email or password.' : msg));
     },
-    registerSuccess: () => toast.success('Account created successfully.'),
-    registerError: (err) => toast.error(extractErrorMessage(err, 'Something went wrong.')),
-    logoutSuccess: () => toast.success('Logged out successfully.'),
+    registerSuccess: () => runIfAllowed(() => toast.success('Account created successfully.')),
+    registerError: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Something went wrong.'))),
+    logoutSuccess: () => runIfAllowed(() => toast.success('Logged out successfully.')),
   },
 
   // Task Notifications
   tasks: {
-    created: () => toast.success('Task created.'),
-    updated: () => toast.success('Task updated.'),
-    deleted: () => toast.success('Task deleted.'),
-    deleteFailed: (err) => toast.error(extractErrorMessage(err, 'Failed to delete task.')),
-    error: (err) => toast.error(extractErrorMessage(err, 'Something went wrong.')),
+    created: () => runIfAllowed(() => toast.success('Task created.')),
+    updated: () => runIfAllowed(() => toast.success('Task updated.')),
+    deleted: () => runIfAllowed(() => toast.success('Task deleted.')),
+    deleteFailed: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Failed to delete task.'))),
+    error: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Something went wrong.'))),
   },
 
   // Attachment Notifications
   attachments: {
     uploadStarted: (count = 1) =>
-      toast.loading(`Uploading ${count} attachment${count > 1 ? 's' : ''}...`, {
-        id: 'upload-attachment-toast',
-      }),
+      runIfAllowed(() =>
+        toast.loading(`Uploading ${count} attachment${count > 1 ? 's' : ''}...`, {
+          id: 'upload-attachment-toast',
+        })
+      ),
     uploadCompleted: (count = 1) => {
       toast.dismiss('upload-attachment-toast');
-      return toast.success(
-        `${count} attachment${count > 1 ? 's' : ''} uploaded.`
+      return runIfAllowed(() =>
+        toast.success(
+          `${count} attachment${count > 1 ? 's' : ''} uploaded.`
+        )
       );
     },
     uploadFailed: (err) => {
       toast.dismiss('upload-attachment-toast');
-      return toast.error(
-        extractErrorMessage(err, 'Failed to upload attachment.')
+      return runIfAllowed(() =>
+        toast.error(
+          extractErrorMessage(err, 'Failed to upload attachment.')
+        )
       );
     },
-    removed: () => toast.success('Attachment removed.'),
+    removed: () => runIfAllowed(() => toast.success('Attachment removed.')),
     removeFailed: (err) =>
-      toast.error(extractErrorMessage(err, 'Failed to remove attachment.')),
+      runIfAllowed(() => toast.error(extractErrorMessage(err, 'Failed to remove attachment.'))),
   },
 
   // Project Notifications
   projects: {
-    created: () => toast.success('Project created.'),
-    updated: () => toast.success('Project updated.'),
-    deleted: () => toast.success('Project deleted.'),
-    deleteFailed: (err) => toast.error(extractErrorMessage(err, 'Failed to delete project.')),
-    error: (err) => toast.error(extractErrorMessage(err, 'Something went wrong.')),
+    created: () => runIfAllowed(() => toast.success('Project created.')),
+    updated: () => runIfAllowed(() => toast.success('Project updated.')),
+    deleted: () => runIfAllowed(() => toast.success('Project deleted.')),
+    deleteFailed: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Failed to delete project.'))),
+    error: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Something went wrong.'))),
   },
 
   // Server error fallback
-  serverError: (err) => toast.error(extractErrorMessage(err, 'Something went wrong.')),
+  serverError: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Something went wrong.'))),
 };
 
 export { toast };
