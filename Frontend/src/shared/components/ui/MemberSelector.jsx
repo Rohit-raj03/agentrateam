@@ -53,7 +53,7 @@ export const MemberSelector = ({
   loading = false,
   error,
   headerAction,
-  themeColor: _themeColor = "#4361EE",
+  themeColor: _themeColor = "#3f96fd",
   transformOnAdd,
 }) => {
   const { members: teamHookMembers = [] } = useTeam();
@@ -325,7 +325,7 @@ export const MemberSelector = ({
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
             {label}
             {currentSelected.length > 0 && (
-              <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-primary">
+              <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary-light text-primary">
                 {currentSelected.length} {countLabel}
               </span>
             )}
@@ -389,7 +389,7 @@ export const MemberSelector = ({
                       className={`flex items-center justify-between p-2.5 transition-colors ${
                         alreadySelected
                           ? "bg-slate-50/80 cursor-default"
-                          : "hover:bg-indigo-50/50 cursor-pointer"
+                          : "hover:bg-primary-light/60 cursor-pointer"
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0 pr-2">

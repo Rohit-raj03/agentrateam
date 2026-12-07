@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Eye, EyeOff, Mail, Lock, User } from 'lucide-react';
+import React, { useState } from "react";
+import { Eye, EyeOff, Mail, Lock, User } from "lucide-react";
 
 /**
  * Shared UI Component: Input
@@ -8,14 +8,14 @@ import { Eye, EyeOff, Mail, Lock, User } from 'lucide-react';
  *  - Lucide icon support (Mail, User, Lock, etc.)
  *  - Auto-inferred icons based on type or name (email, password, user/username)
  *  - Password show/hide eye toggle with Lucide Eye / EyeOff
- *  - Clean error states and full accessibility
+ *  - Clean error states, focus-visible ring, and full accessibility
  */
 export const Input = ({
   label,
   error,
-  type = 'text',
-  className = '',
-  containerClassName = '',
+  type = "text",
+  className = "",
+  containerClassName = "",
   id,
   icon: IconProp,
   showPasswordToggle = true,
@@ -24,20 +24,21 @@ export const Input = ({
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const inputId = id || props.name;
-  const isPassword = type === 'password';
-  const effectiveType = isPassword ? (showPassword ? 'text' : 'password') : type;
+  const errorId = error && inputId ? `${inputId}-error` : undefined;
+  const isPassword = type === "password";
+  const effectiveType = isPassword ? (showPassword ? "text" : "password") : type;
 
   // Resolve Icon component or element
   let ResolvedIcon = IconProp;
   if (ResolvedIcon === undefined) {
-    if (type === 'email' || props.name === 'email') {
+    if (type === "email" || props.name === "email") {
       ResolvedIcon = Mail;
-    } else if (isPassword || props.name?.toLowerCase().includes('password')) {
+    } else if (isPassword || props.name?.toLowerCase().includes("password")) {
       ResolvedIcon = Lock;
     } else if (
-      props.name === 'name' ||
-      props.name === 'username' ||
-      props.placeholder?.toLowerCase().includes('username')
+      props.name === "name" ||
+      props.name === "username" ||
+      props.placeholder?.toLowerCase().includes("username")
     ) {
       ResolvedIcon = User;
     }
@@ -77,15 +78,17 @@ export const Input = ({
         <input
           id={inputId}
           type={effectiveType}
+          aria-invalid={Boolean(error)}
+          aria-describedby={errorId}
           className={`w-full ${
-            hasLeftIcon ? 'pl-10' : 'pl-3.5'
+            hasLeftIcon ? "pl-10" : "pl-3.5"
           } ${
-            hasRightElement ? 'pr-10' : 'pr-3.5'
-          } py-2.5 rounded-xl border ${
+            hasRightElement ? "pr-10" : "pr-3.5"
+          } py-2.5 rounded-lg border ${
             error
-              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-              : 'border-slate-200 focus:border-primary focus:ring-primary/15'
-          } bg-white text-slate-900 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 transition-all ${className}`}
+              ? "border-rose-400 focus:border-rose-500 focus-visible:ring-rose-500/30"
+              : "border-slate-200 focus:border-primary focus-visible:ring-primary/30"
+          } bg-white text-slate-900 text-sm placeholder-slate-400 focus-visible:outline-none focus-visible:ring-3 transition-all ${className}`}
           {...props}
         />
 
@@ -93,8 +96,8 @@ export const Input = ({
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-            className="absolute right-3.5 text-slate-400 hover:text-slate-600 focus:outline-none transition-colors p-1 flex items-center justify-center cursor-pointer z-10"
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="absolute right-3 text-slate-400 hover:text-slate-600 rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 transition-colors p-1 flex items-center justify-center cursor-pointer z-10"
           >
             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
@@ -105,7 +108,15 @@ export const Input = ({
         ) : null}
       </div>
 
-      {error && <p className="text-xs text-red-600 font-medium">{error}</p>}
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          className="text-xs text-rose-600 font-medium"
+        >
+          {error}
+        </p>
+      )}
     </div>
   );
 };

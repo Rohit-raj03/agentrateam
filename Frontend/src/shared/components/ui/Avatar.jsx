@@ -80,7 +80,7 @@ export const Avatar = ({ src, name = '', email = '', size = 'md', className = ''
 
   return (
     <div
-      className={`rounded-full bg-indigo-100 text-primary font-bold inline-flex items-center justify-center shrink-0 select-none leading-none ${
+      className={`rounded-full bg-primary-light text-primary font-bold inline-flex items-center justify-center shrink-0 select-none leading-none ${
         sizeClass
       } ${cleanClassName}`}
       title={titleText}

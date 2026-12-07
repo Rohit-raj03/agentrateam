@@ -10,7 +10,7 @@ export const Card = ({ children, className = "", hover = false, ...props }) => {
     <div
       className={`bg-white rounded-3xl p-6 border border-slate-100 shadow-card ${
         hover
-          ? "hover:border-indigo-100 hover:shadow-card-hover transition-all"
+          ? "hover:border-primary/25 hover:shadow-card-hover transition-all"
           : ""
       } ${className}`}
       {...props}

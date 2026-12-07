@@ -15,11 +15,12 @@ export const ProgressBar = ({
   const safeProgress = Math.min(100, Math.max(0, progress));
 
   const colors = {
-    indigo: 'bg-gradient-to-r from-indigo-500 to-blue-600',
-    cyan: 'bg-gradient-to-r from-cyan-400 to-teal-500',
-    purple: 'bg-gradient-to-r from-purple-500 to-indigo-600',
-    emerald: 'bg-gradient-to-r from-emerald-400 to-teal-500',
-    rose: 'bg-gradient-to-r from-rose-500 to-pink-500',
+    primary: 'bg-linear-to-r from-primary to-primary-hover',
+    indigo: 'bg-linear-to-r from-primary to-primary-hover',
+    cyan: 'bg-linear-to-r from-cyan-400 to-teal-500',
+    purple: 'bg-linear-to-r from-primary to-primary-hover',
+    emerald: 'bg-linear-to-r from-emerald-400 to-teal-500',
+    rose: 'bg-linear-to-r from-rose-500 to-pink-500',
   };
 
   return (

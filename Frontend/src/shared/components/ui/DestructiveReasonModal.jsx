@@ -138,7 +138,7 @@ export const DestructiveReasonModal = ({
             className={`w-full p-3.5 rounded-2xl border text-xs bg-white text-slate-800 focus:outline-hidden focus:ring-2 transition-all resize-none shadow-2xs ${
               localError || (touched && !isValid)
                 ? "border-rose-400 focus:ring-rose-200 bg-rose-50/20"
-                : "border-slate-200 focus:border-indigo-400 focus:ring-indigo-100"
+                : "border-slate-200 focus:border-primary focus:ring-primary/20"
             }`}
           />
 

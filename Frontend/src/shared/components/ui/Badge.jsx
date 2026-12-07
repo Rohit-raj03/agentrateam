@@ -1,17 +1,17 @@
-import React from 'react';
+import React from "react";
 
-export const Badge = ({ children, variant = 'default', className = '' }) => {
+export const Badge = ({ children, variant = "default", className = "" }) => {
   const variants = {
-    default: 'bg-slate-100 text-slate-700',
-    primary: 'bg-primary-light text-primary-hover',
-    success: 'bg-emerald-50 text-emerald-700',
-    warning: 'bg-amber-50 text-amber-700',
-    danger: 'bg-rose-50 text-rose-700',
+    default: "bg-surface-subtle text-slate-600 border-border-default",
+    primary: "bg-primary-light text-primary-hover border-primary-subtle",
+    success: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+    warning: "bg-amber-50 text-amber-700 border-amber-200/80",
+    danger: "bg-rose-50 text-accent-rose border-rose-200/80",
   };
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-xs font-semibold ${
         variants[variant] || variants.default
       } ${className}`}
     >
@@ -19,3 +19,5 @@ export const Badge = ({ children, variant = 'default', className = '' }) => {
     </span>
   );
 };
+
+export default Badge;

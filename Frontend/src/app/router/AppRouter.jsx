@@ -14,10 +14,22 @@ import { BRAND } from "../../shared/constants/branding.js";
 const ROUTE_TITLES = [
   { prefix: ROUTES.LOGIN, title: `Sign In | ${BRAND.COMPANY_NAME}` },
   { prefix: ROUTES.REGISTER, title: `Create Account | ${BRAND.COMPANY_NAME}` },
-  { prefix: ROUTES.FORGOT_PASSWORD, title: `Forgot Password | ${BRAND.COMPANY_NAME}` },
-  { prefix: ROUTES.RESET_PASSWORD, title: `Reset Password | ${BRAND.COMPANY_NAME}` },
-  { prefix: ROUTES.ACCEPT_INVITATION, title: `Accept Invitation | ${BRAND.COMPANY_NAME}` },
-  { prefix: ROUTES.ADMIN_EMPLOYEES, title: `Employees | ${BRAND.PRODUCT_NAME}` },
+  {
+    prefix: ROUTES.FORGOT_PASSWORD,
+    title: `Forgot Password | ${BRAND.COMPANY_NAME}`,
+  },
+  {
+    prefix: ROUTES.RESET_PASSWORD,
+    title: `Reset Password | ${BRAND.COMPANY_NAME}`,
+  },
+  {
+    prefix: ROUTES.ACCEPT_INVITATION,
+    title: `Accept Invitation | ${BRAND.COMPANY_NAME}`,
+  },
+  {
+    prefix: ROUTES.ADMIN_EMPLOYEES,
+    title: `Employees | ${BRAND.PRODUCT_NAME}`,
+  },
   { prefix: ROUTES.ADMIN, title: `Admin Console | ${BRAND.PRODUCT_NAME}` },
   { prefix: ROUTES.CREATE_TASK, title: `Create Task | ${BRAND.PRODUCT_NAME}` },
   { prefix: ROUTES.TASKS, title: `Tasks | ${BRAND.PRODUCT_NAME}` },
@@ -33,7 +45,9 @@ const ROUTE_TITLES = [
 
 const syncDocumentTitle = (pathname = "") => {
   if (typeof document === "undefined") return;
-  const matched = ROUTE_TITLES.find((entry) => pathname.startsWith(entry.prefix));
+  const matched = ROUTE_TITLES.find((entry) =>
+    pathname.startsWith(entry.prefix),
+  );
   document.title = matched
     ? matched.title
     : `${BRAND.PRODUCT_NAME} — ${BRAND.PRODUCT_TAGLINE}`;
@@ -52,24 +66,54 @@ const safeLazy = (importFn) =>
 
 // Lazy-loaded route pages for on-demand bundle splitting
 const LoginPage = safeLazy(() => import("../../pages/auth/LoginPage.jsx"));
-const RegisterPage = safeLazy(() => import("../../pages/auth/RegisterPage.jsx"));
-const ForgotPasswordPage = safeLazy(() => import("../../pages/auth/ForgotPasswordPage.jsx"));
-const ResetPasswordPage = safeLazy(() => import("../../pages/auth/ResetPasswordPage.jsx"));
-const DashboardPage = safeLazy(() => import("../../pages/dashboard/DashboardPage.jsx"));
+const RegisterPage = safeLazy(
+  () => import("../../pages/auth/RegisterPage.jsx"),
+);
+const ForgotPasswordPage = safeLazy(
+  () => import("../../pages/auth/ForgotPasswordPage.jsx"),
+);
+const ResetPasswordPage = safeLazy(
+  () => import("../../pages/auth/ResetPasswordPage.jsx"),
+);
+const DashboardPage = safeLazy(
+  () => import("../../pages/dashboard/DashboardPage.jsx"),
+);
 const TasksPage = safeLazy(() => import("../../pages/tasks/TasksPage.jsx"));
-const CreateTaskPage = safeLazy(() => import("../../pages/tasks/CreateTaskPage.jsx"));
-const TaskDetailsPage = safeLazy(() => import("../../pages/tasks/TaskDetailsPage.jsx"));
-const ProjectsPage = safeLazy(() => import("../../pages/projects/ProjectsPage.jsx"));
-const ProjectDetailsPage = safeLazy(() => import("../../pages/projects/ProjectDetailsPage.jsx"));
+const CreateTaskPage = safeLazy(
+  () => import("../../pages/tasks/CreateTaskPage.jsx"),
+);
+const TaskDetailsPage = safeLazy(
+  () => import("../../pages/tasks/TaskDetailsPage.jsx"),
+);
+const ProjectsPage = safeLazy(
+  () => import("../../pages/projects/ProjectsPage.jsx"),
+);
+const ProjectDetailsPage = safeLazy(
+  () => import("../../pages/projects/ProjectDetailsPage.jsx"),
+);
 const TeamPage = safeLazy(() => import("../../pages/team/TeamPage.jsx"));
-const TimelinePage = safeLazy(() => import("../../pages/timeline/TimelinePage.jsx"));
+const TimelinePage = safeLazy(
+  () => import("../../pages/timeline/TimelinePage.jsx"),
+);
 const FilesPage = safeLazy(() => import("../../pages/files/FilesPage.jsx"));
-const MessagesPage = safeLazy(() => import("../../pages/messages/MessagesPage.jsx"));
-const ProfilePage = safeLazy(() => import("../../pages/profile/ProfilePage.jsx"));
-const SettingsPage = safeLazy(() => import("../../pages/settings/SettingsPage.jsx"));
-const AdminDashboardPage = safeLazy(() => import("../../pages/admin/AdminDashboardPage.jsx"));
-const EmployeeManagementPage = safeLazy(() => import("../../pages/admin/EmployeeManagementPage.jsx"));
-const AcceptInvitationPage = safeLazy(() => import("../../pages/auth/AcceptInvitationPage.jsx"));
+const MessagesPage = safeLazy(
+  () => import("../../pages/messages/MessagesPage.jsx"),
+);
+const ProfilePage = safeLazy(
+  () => import("../../pages/profile/ProfilePage.jsx"),
+);
+const SettingsPage = safeLazy(
+  () => import("../../pages/settings/SettingsPage.jsx"),
+);
+const AdminDashboardPage = safeLazy(
+  () => import("../../pages/admin/AdminDashboardPage.jsx"),
+);
+const EmployeeManagementPage = safeLazy(
+  () => import("../../pages/admin/EmployeeManagementPage.jsx"),
+);
+const AcceptInvitationPage = safeLazy(
+  () => import("../../pages/auth/AcceptInvitationPage.jsx"),
+);
 
 const withSuspense = (Component, message) => (
   <Suspense fallback={<PageLoadingFallback message={message} />}>
@@ -113,7 +157,10 @@ const router = createBrowserRouter([
         children: [
           {
             path: ROUTES.ADMIN,
-            element: withSuspense(AdminDashboardPage, "Loading admin dashboard..."),
+            element: withSuspense(
+              AdminDashboardPage,
+              "Loading admin dashboard...",
+            ),
           },
         ],
       },
@@ -123,7 +170,10 @@ const router = createBrowserRouter([
         children: [
           {
             path: ROUTES.ADMIN_EMPLOYEES,
-            element: withSuspense(EmployeeManagementPage, "Loading employee management..."),
+            element: withSuspense(
+              EmployeeManagementPage,
+              "Loading employee management...",
+            ),
           },
         ],
       },
@@ -156,7 +206,10 @@ const router = createBrowserRouter([
           },
           {
             path: ROUTES.PROJECT_DETAILS(":id"),
-            element: withSuspense(ProjectDetailsPage, "Loading project details..."),
+            element: withSuspense(
+              ProjectDetailsPage,
+              "Loading project details...",
+            ),
           },
           {
             path: ROUTES.TEAM,

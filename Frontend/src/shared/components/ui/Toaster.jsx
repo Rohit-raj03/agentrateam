@@ -40,8 +40,8 @@ export const Toaster = () => {
         },
         loading: {
           iconTheme: {
-            primary: '#4361ee',
-            secondary: '#e0e7ff',
+            primary: '#3f96fd',
+            secondary: '#eff6ff',
           },
         },
       }}
