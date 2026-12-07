@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { BarChart3 } from "lucide-react";
+import { Badge } from "../../../shared/components/ui/Badge.jsx";
+import { SegmentedTabs } from "../../../shared/components/ui/SegmentedTabs.jsx";
 import { calcPercent } from "../utils/dashboardMetrics.js";
 import { isTaskCompleted } from "../../tasks/utils/taskHelpers.js";
 
@@ -141,7 +143,7 @@ export const CompletionVelocityChart = ({
   const hasAnyActivity = buckets.some((b) => b.total > 0);
 
   return (
-    <div className="bg-surface-card rounded-2xl border border-border-default shadow-[var(--shadow-card)] p-5 sm:p-6">
+    <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-primary-light text-primary flex items-center justify-center shrink-0">
@@ -152,9 +154,9 @@ export const CompletionVelocityChart = ({
               <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                 Task Completion Velocity
               </h2>
-              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 tabular-nums">
+              <Badge variant="success" className="text-[11px] tabular-nums">
                 {computedDonePercent}% Done
-              </span>
+              </Badge>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
               Completed vs. pending &amp; overdue tasks by timeframe
@@ -163,31 +165,13 @@ export const CompletionVelocityChart = ({
         </div>
 
         {/* Segmented Timeframe Switcher */}
-        <div
-          role="tablist"
-          aria-label="Completion velocity timeframe"
-          className="inline-grid grid-cols-3 items-center rounded-xl bg-surface-subtle p-1 border border-border-default"
-        >
-          {TIMEFRAME_TABS.map((tab) => {
-            const isActive = activeTab === tab;
-            return (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveTab(tab)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold text-center whitespace-nowrap border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
-                  isActive
-                    ? "t-surface-primary text-white"
-                    : "border-transparent bg-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                }`}
-              >
-                {tab}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          tabs={TIMEFRAME_TABS}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Completion velocity timeframe"
+          fullWidthGrid={true}
+        />
       </div>
 
       {/* Legend */}
@@ -254,7 +238,7 @@ export const CompletionVelocityChart = ({
                   return (
                     <div
                       key={`${activeTab}-${bucket.label}-${idx}`}
-                      className="relative flex-1 max-w-12 h-full flex flex-col justify-end items-center group"
+                      className="relative flex-1 max-w-12 h-full flex flex-col justify-end items-center group rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
                       onMouseEnter={() => setHoveredIdx(idx)}
                       onMouseLeave={() => setHoveredIdx(null)}
                       onFocus={() => setHoveredIdx(idx)}

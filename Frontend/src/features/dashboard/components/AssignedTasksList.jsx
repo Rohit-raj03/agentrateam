@@ -3,14 +3,15 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronRight,
-  CircleDashed,
   CircleDot,
   Clock,
   FolderKanban,
   ListChecks,
 } from "lucide-react";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
+import { Badge } from "../../../shared/components/ui/Badge.jsx";
 import { Pagination } from "../../../shared/components/ui/Pagination.jsx";
+import { SegmentedTabs } from "../../../shared/components/ui/SegmentedTabs.jsx";
 import {
   formatDate,
   formatDateForInput,
@@ -20,16 +21,16 @@ import { isTaskOverdue } from "../utils/dashboardMetrics.js";
 
 const PAGE_SIZE = 6;
 
-const getPriorityBadgeClass = (priority) => {
+const getPriorityBadgeVariant = (priority) => {
   switch ((priority || "LOW").toUpperCase()) {
     case "URGENT":
-      return "bg-rose-50 text-accent-rose border-rose-200/80";
+      return "danger";
     case "HIGH":
-      return "bg-amber-50 text-amber-700 border-amber-200/80";
+      return "warning";
     case "MEDIUM":
-      return "bg-primary-light text-primary-hover border-primary-subtle";
+      return "primary";
     default:
-      return "bg-surface-subtle text-slate-600 border-border-default";
+      return "default";
   }
 };
 
@@ -85,7 +86,7 @@ export const AssignedTasksList = ({
   );
 
   return (
-    <div className="bg-surface-card rounded-2xl border border-border-default shadow-(--shadow-card) p-5 sm:p-6">
+    <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) p-5 sm:p-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
         <div className="flex items-center gap-2.5 shrink-0">
           <h2 className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
@@ -97,31 +98,13 @@ export const AssignedTasksList = ({
         </div>
 
         {/* Compact Zero-Shift Segmented Filter Bar */}
-        <div
-          role="tablist"
-          aria-label="Filter personal tasks"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-surface-subtle p-1 border border-border-default w-fit lg:ml-auto"
-        >
-          {filterTabs.map((tab) => {
-            const isActive = activeFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onFilterChange?.(tab.id)}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
-                  isActive
-                    ? "t-surface-primary text-white"
-                    : "border-transparent bg-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                }`}
-              >
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          tabs={filterTabs}
+          activeTab={activeFilter}
+          onChange={onFilterChange}
+          ariaLabel="Filter personal tasks"
+          className="w-fit lg:ml-auto"
+        />
       </div>
 
       {loading && displayedTasks.length === 0 ? (
@@ -169,7 +152,7 @@ export const AssignedTasksList = ({
                 ? AlertCircle
                 : statusLabel === "In Progress" || statusLabel === "In Review"
                   ? CircleDot
-                  : CircleDashed;
+                  : Clock;
 
             const statusIconClass = isDone
               ? "bg-emerald-50 text-emerald-600 border-emerald-200/70"
@@ -179,13 +162,13 @@ export const AssignedTasksList = ({
                   ? "bg-primary-light text-primary border-primary-subtle"
                   : "bg-surface-subtle text-slate-500 border-border-default";
 
-            const statusPillClass = isDone
-              ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
+            const statusBadgeVariant = isDone
+              ? "success"
               : overdue
-                ? "bg-rose-50 text-accent-rose border border-rose-200/70"
+                ? "danger"
                 : statusLabel === "In Progress" || statusLabel === "In Review"
-                  ? "bg-primary-light text-primary-hover border border-primary-subtle"
-                  : "bg-surface-subtle text-slate-600 border border-border-default";
+                  ? "primary"
+                  : "default";
 
             const progressBarColor =
               progress >= 100 ? "bg-accent-emerald" : "bg-primary";
@@ -264,6 +247,21 @@ export const AssignedTasksList = ({
                         </span>
                       )}
                     </div>
+
+                    <div className="flex sm:hidden items-center gap-1.5 mt-2">
+                      <Badge
+                        variant={getPriorityBadgeVariant(priorityLabel)}
+                        className="text-[10px] font-bold uppercase px-2 py-0.5 whitespace-nowrap"
+                      >
+                        {priorityLabel}
+                      </Badge>
+                      <Badge
+                        variant={statusBadgeVariant}
+                        className="text-[10px] px-2 py-0.5 whitespace-nowrap"
+                      >
+                        {statusLabel}
+                      </Badge>
+                    </div>
                   </div>
                 </div>
 
@@ -271,22 +269,22 @@ export const AssignedTasksList = ({
                 <div className="flex items-center gap-3 shrink-0">
                   {/* Priority Column */}
                   <div className="hidden sm:flex w-20 justify-center shrink-0">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border whitespace-nowrap ${getPriorityBadgeClass(
-                        priorityLabel,
-                      )}`}
+                    <Badge
+                      variant={getPriorityBadgeVariant(priorityLabel)}
+                      className="text-[11px] font-bold uppercase whitespace-nowrap"
                     >
                       {priorityLabel}
-                    </span>
+                    </Badge>
                   </div>
 
                   {/* Status Column */}
                   <div className="hidden sm:flex w-24 justify-center shrink-0">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${statusPillClass}`}
+                    <Badge
+                      variant={statusBadgeVariant}
+                      className="text-[11px] whitespace-nowrap"
                     >
                       {statusLabel}
-                    </span>
+                    </Badge>
                   </div>
 
                   {/* Progress Column */}

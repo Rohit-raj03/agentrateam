@@ -1,12 +1,14 @@
 import React, { useState, useMemo, useRef, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { StatsOverviewCards } from "../../features/dashboard/components/StatsOverviewCards.jsx";
 import { CompletionVelocityChart } from "../../features/dashboard/components/CompletionVelocityChart.jsx";
 import { AssignedTasksList } from "../../features/dashboard/components/AssignedTasksList.jsx";
 import { ScheduleRightRail } from "../../features/dashboard/components/ScheduleRightRail.jsx";
+import { DashboardWeatherClock } from "../../features/dashboard/components/DashboardWeatherClock.jsx";
 import { Button } from "../../shared/components/ui/Button.jsx";
+import { InlineAlert } from "../../shared/components/ui/InlineAlert.jsx";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
 import { usePersonalDashboard } from "../../features/dashboard/hooks/usePersonalDashboard.js";
 import { useTasks } from "../../features/tasks/hooks/useTasks.js";
@@ -38,11 +40,7 @@ export const DashboardPage = () => {
     error: dashboardError,
     refreshDashboard,
   } = usePersonalDashboard();
-  const {
-    allTasks = [],
-    loading: tasksLoading,
-    addTask,
-  } = useTasks();
+  const { allTasks = [], loading: tasksLoading, addTask } = useTasks();
   const { allProjects = [], loading: projectsLoading } = useProjects();
   const {
     notifications = [],
@@ -71,7 +69,7 @@ export const DashboardPage = () => {
 
   const projectMetrics = useMemo(
     () => computeProjectMetrics(effectiveProjects, dashboardData?.summary),
-    [effectiveProjects, dashboardData?.summary]
+    [effectiveProjects, dashboardData?.summary],
   );
 
   const taskMetrics = useMemo(
@@ -91,7 +89,7 @@ export const DashboardPage = () => {
       dashboardData?.tasksDueToday,
       dashboardData?.myOverdueTasks,
       tasksLoading,
-    ]
+    ],
   );
 
   const handleSelectFilterFromKpi = useCallback((filterId) => {
@@ -107,7 +105,7 @@ export const DashboardPage = () => {
       if (!taskOrId) return;
       dispatch(openTaskOverview(taskOrId));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const handleCreateQuickTask = useCallback(
@@ -116,13 +114,13 @@ export const DashboardPage = () => {
       refreshDashboard?.().catch(() => {});
       return created;
     },
-    [addTask, refreshDashboard]
+    [addTask, refreshDashboard],
   );
 
   return (
     <div className="max-w-400 mx-auto space-y-6">
       {/* Dynamic Greeting Header */}
-      <div className="bg-surface-card px-6 py-5 rounded-2xl border border-border-default shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-surface-card px-6 py-5 rounded-xl border border-border-default shadow-(--shadow-card) flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
             {greeting}, {firstName}
@@ -134,24 +132,26 @@ export const DashboardPage = () => {
             {projectMetrics.totalProjects === 1 ? "project" : "projects"}
           </p>
         </div>
+
+        <DashboardWeatherClock />
       </div>
 
       {/* Non-blocking API Error Alert */}
       {dashboardError && !dashboardData && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <AlertCircle size={16} className="shrink-0" />
-            <span>{dashboardError}</span>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={RefreshCw}
-            onClick={() => refreshDashboard()}
-          >
-            Retry
-          </Button>
-        </div>
+        <InlineAlert
+          variant="error"
+          message={dashboardError}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={RefreshCw}
+              onClick={() => refreshDashboard()}
+            >
+              Retry
+            </Button>
+          }
+        />
       )}
 
       {/* Top 4-Card KPI Strip */}

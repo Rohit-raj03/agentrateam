@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
+import { Badge } from "../../../shared/components/ui/Badge.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import {
   formatDate,
@@ -231,16 +232,16 @@ export const ScheduleRightRail = ({
   return (
     <div className="space-y-6">
       {/* 1. My Schedule */}
-      <div className="bg-surface-card rounded-2xl border border-border-default shadow-[var(--shadow-card)] p-5 space-y-4">
+      <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="text-base font-bold text-slate-900 tracking-tight truncate">
               My Schedule
             </h2>
             {dueTodayCount > 0 && (
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/70 shrink-0 tabular-nums">
+              <Badge variant="warning" className="text-[10px] px-2 shrink-0 tabular-nums">
                 {dueTodayCount} due today
-              </span>
+              </Badge>
             )}
           </div>
           <button
@@ -260,7 +261,7 @@ export const ScheduleRightRail = ({
             <button
               type="button"
               onClick={() => primaryTaskId && onOpenTask?.(primaryTask)}
-              className="t-surface-primary w-full text-left rounded-2xl p-4 sm:p-5 text-white space-y-3.5 transition-all duration-150 ease-out active:scale-[0.99] cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+              className="t-surface-primary w-full text-left rounded-xl p-4 sm:p-5 text-white space-y-3.5 transition-all duration-150 ease-out active:scale-[0.99] cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-white/90 truncate max-w-44">
@@ -351,7 +352,7 @@ export const ScheduleRightRail = ({
       {/* 2. Quick Personal Task */}
       <form
         onSubmit={handleQuickSubmit}
-        className="bg-surface-card rounded-2xl border border-border-default shadow-[var(--shadow-card)] p-5 space-y-3.5"
+        className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) p-5 space-y-3.5"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -381,7 +382,7 @@ export const ScheduleRightRail = ({
             value={taskTitle}
             onChange={(e) => setTaskTitle(e.target.value)}
             placeholder="Add a task for yourself..."
-            className="w-full px-3.5 py-2 bg-surface-input text-xs font-medium text-slate-800 rounded-lg border border-border-default shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)] focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15 transition-all placeholder:text-slate-400"
+            className="w-full px-3.5 py-2 bg-surface-input text-xs font-medium text-slate-800 rounded-lg border border-border-default shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)] focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 transition-all placeholder:text-slate-400"
           />
         </div>
 
@@ -396,7 +397,7 @@ export const ScheduleRightRail = ({
             id="quick-task-scope"
             value={selectedProjectId}
             onChange={(e) => setSelectedProjectId(e.target.value)}
-            className="w-full px-3 py-2 bg-surface-input text-xs font-medium text-slate-700 rounded-lg border border-border-default shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)] focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15 transition-all"
+            className="w-full px-3 py-2 bg-surface-input text-xs font-medium text-slate-700 rounded-lg border border-border-default shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)] focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 transition-all"
           >
             <option value="">Personal (Individual Task)</option>
             {writableProjects.map((p) => {
@@ -417,7 +418,7 @@ export const ScheduleRightRail = ({
                 key={item.value}
                 type="button"
                 onClick={() => setPriority(item.value)}
-                className={`px-2 py-1 rounded-md text-[10px] font-semibold border transition-all cursor-pointer ${
+                className={`px-2 py-1 rounded-md text-[10px] font-semibold border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
                   priority === item.value
                     ? item.activeClass
                     : "bg-surface-subtle text-slate-500 border-transparent hover:bg-slate-200/70"
@@ -444,7 +445,7 @@ export const ScheduleRightRail = ({
       </form>
 
       {/* 3. My Recent Activities */}
-      <div className="bg-surface-card rounded-2xl border border-border-default shadow-[var(--shadow-card)] p-5 space-y-3.5">
+      <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-7 h-7 rounded-lg bg-primary-light text-primary flex items-center justify-center shrink-0">
@@ -454,11 +455,11 @@ export const ScheduleRightRail = ({
               My Recent Activities
             </h2>
           </div>
-          <span className="text-[11px] font-semibold text-primary-hover bg-primary-light border border-primary-subtle px-2 py-0.5 rounded-full shrink-0 tabular-nums">
+          <Badge variant="primary" className="text-[11px] px-2 shrink-0 tabular-nums">
             {unreadCount > 0
               ? `${unreadCount} unread`
               : `${activityItems.length} recent`}
-          </span>
+          </Badge>
         </div>
 
         <div className="space-y-2">
@@ -482,7 +483,7 @@ export const ScheduleRightRail = ({
                       handleOpenActivity(item);
                     }
                   }}
-                  className={`flex items-start gap-3 p-3 rounded-xl border transition-all group ${
+                  className={`flex items-start gap-3 p-3 rounded-xl border transition-all group focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
                     clickable ? "cursor-pointer" : ""
                   } ${
                     item.isUnread

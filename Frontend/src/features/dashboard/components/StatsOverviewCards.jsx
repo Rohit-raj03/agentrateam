@@ -5,6 +5,8 @@ import {
   Clock3,
   AlertTriangle,
 } from "lucide-react";
+import { Badge } from "../../../shared/components/ui/Badge.jsx";
+import { StatCard } from "./StatCard.jsx";
 import { calcPercent } from "../utils/dashboardMetrics.js";
 
 /**
@@ -56,7 +58,7 @@ const SegmentedStatusFooter = ({
               style={{ width: `${seg.width}%` }}
               title={`${seg.count} ${seg.label}`}
             />
-          ) : null
+          ) : null,
         )}
       </div>
 
@@ -114,7 +116,7 @@ export const StatsOverviewCards = ({
         {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="bg-surface-card border border-border-default rounded-2xl p-5 shadow-[var(--shadow-card)] animate-pulse space-y-4"
+            className="bg-surface-card border border-border-default rounded-xl p-5 shadow-(--shadow-card) animate-pulse space-y-4"
           >
             <div className="flex items-center justify-between">
               <div className="h-3.5 w-24 rounded bg-surface-subtle" />
@@ -131,16 +133,7 @@ export const StatsOverviewCards = ({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {/* Card 1 — Total Projects */}
-      <div className="bg-surface-card border border-border-default rounded-2xl p-5 shadow-[var(--shadow-card)] flex flex-col justify-between gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-semibold text-slate-500">
-            Total Projects
-          </span>
-          <span className="t-icon-badge h-10 w-10 rounded-xl text-primary flex items-center justify-center shrink-0">
-            <FolderKanban size={18} strokeWidth={1.9} />
-          </span>
-        </div>
-
+      <StatCard title="Total Projects" icon={FolderKanban} iconTone="primary">
         <div className="flex items-end justify-between gap-3">
           <span className="text-3xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
             {String(totalProjects).padStart(2, "0")}
@@ -149,9 +142,9 @@ export const StatsOverviewCards = ({
             <span className="text-xs font-semibold text-slate-500 tabular-nums">
               {completedProjects}/{totalProjects}
             </span>
-            <span className="bg-primary-light border border-primary-subtle text-primary-hover rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums">
+            <Badge variant="primary" className="tabular-nums">
               {projectDonePercent}% done
-            </span>
+            </Badge>
           </div>
         </div>
 
@@ -162,27 +155,16 @@ export const StatsOverviewCards = ({
           overdueCount={overdueProjects}
           ariaLabel="Project status distribution"
         />
-      </div>
+      </StatCard>
 
       {/* Card 2 — Total Assigned */}
-      <button
-        type="button"
+      <StatCard
+        title="Total Assigned"
+        icon={ClipboardList}
+        iconTone="primary"
         onClick={() => onSelectFilter?.("ALL")}
-        className={`text-left bg-surface-card border rounded-2xl p-5 shadow-[var(--shadow-card)] flex flex-col justify-between gap-4 transition-all duration-150 ease-out cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
-          activeTaskFilter === "ALL"
-            ? "border-primary/50 ring-1 ring-primary/15"
-            : "border-border-default hover:border-border-highlight"
-        }`}
+        isActive={activeTaskFilter === "ALL"}
       >
-        <div className="flex items-center justify-between gap-3 w-full">
-          <span className="text-xs font-semibold text-slate-500">
-            Total Assigned
-          </span>
-          <span className="t-icon-badge h-10 w-10 rounded-xl text-primary flex items-center justify-center shrink-0">
-            <ClipboardList size={18} strokeWidth={1.9} />
-          </span>
-        </div>
-
         <div className="flex items-end justify-between gap-3 w-full">
           <span className="text-3xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
             {String(totalTasks).padStart(2, "0")}
@@ -191,9 +173,9 @@ export const StatsOverviewCards = ({
             <span className="text-xs font-semibold text-slate-500 tabular-nums">
               {completedTasks}/{totalTasks}
             </span>
-            <span className="bg-primary-light border border-primary-subtle text-primary-hover rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums">
+            <Badge variant="primary" className="tabular-nums">
               {taskDonePercent}% done
-            </span>
+            </Badge>
           </div>
         </div>
 
@@ -204,34 +186,21 @@ export const StatsOverviewCards = ({
           overdueCount={overdueCount}
           ariaLabel="Assigned tasks status distribution"
         />
-      </button>
+      </StatCard>
 
       {/* Card 3 — In Progress & Todo */}
-      <button
-        type="button"
+      <StatCard
+        title="In Progress & Todo"
+        icon={Clock3}
+        iconTone="primary"
         onClick={() => onSelectFilter?.("IN_PROGRESS")}
-        className={`text-left bg-surface-card border rounded-2xl p-5 shadow-[var(--shadow-card)] flex flex-col justify-between gap-4 transition-all duration-150 ease-out cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
-          activeTaskFilter === "IN_PROGRESS"
-            ? "border-primary/50 ring-1 ring-primary/15"
-            : "border-border-default hover:border-border-highlight"
-        }`}
+        isActive={activeTaskFilter === "IN_PROGRESS"}
       >
-        <div className="flex items-center justify-between gap-3 w-full">
-          <span className="text-xs font-semibold text-slate-500">
-            In Progress &amp; Todo
-          </span>
-          <span className="t-icon-badge h-10 w-10 rounded-xl text-primary flex items-center justify-center shrink-0">
-            <Clock3 size={18} strokeWidth={1.9} />
-          </span>
-        </div>
-
         <div className="flex items-center justify-between gap-3 w-full">
           <span className="text-3xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
             {String(inProgressAndTodoCount).padStart(2, "0")}
           </span>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-light text-primary-hover border border-primary-subtle">
-            On track
-          </span>
+          <Badge variant="primary">On track</Badge>
         </div>
 
         <p className="text-xs font-medium text-slate-500 truncate tabular-nums">
@@ -239,34 +208,22 @@ export const StatsOverviewCards = ({
             ? `${dueTodayCount} due today · View active`
             : "Active non-overdue tasks"}
         </p>
-      </button>
+      </StatCard>
 
       {/* Card 4 — Overdue Tasks */}
-      <button
-        type="button"
+      <StatCard
+        title="Overdue Tasks"
+        icon={AlertTriangle}
+        iconTone="rose"
+        activeTone="rose"
         onClick={() => onSelectFilter?.("OVERDUE")}
-        className={`text-left bg-surface-card border rounded-2xl p-5 shadow-[var(--shadow-card)] flex flex-col justify-between gap-4 transition-all duration-150 ease-out cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
-          activeTaskFilter === "OVERDUE"
-            ? "border-accent-rose/60 ring-1 ring-accent-rose/20"
-            : "border-border-default hover:border-border-highlight"
-        }`}
+        isActive={activeTaskFilter === "OVERDUE"}
       >
-        <div className="flex items-center justify-between gap-3 w-full">
-          <span className="text-xs font-semibold text-slate-500">
-            Overdue Tasks
-          </span>
-          <span className="t-icon-badge-rose h-10 w-10 rounded-xl text-accent-rose flex items-center justify-center shrink-0">
-            <AlertTriangle size={18} strokeWidth={1.9} />
-          </span>
-        </div>
-
         <div className="flex items-center justify-between gap-3 w-full">
           <span className="text-3xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
             {String(overdueCount).padStart(2, "0")}
           </span>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-accent-rose border border-rose-200/80">
-            Action needed
-          </span>
+          <Badge variant="danger">Action needed</Badge>
         </div>
 
         <p className="text-xs font-medium text-slate-500 truncate">
@@ -274,7 +231,7 @@ export const StatsOverviewCards = ({
             ? "Past due date · Filter overdue"
             : "All deadlines on schedule"}
         </p>
-      </button>
+      </StatCard>
     </div>
   );
 };
