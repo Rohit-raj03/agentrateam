@@ -398,10 +398,10 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
           <div className="border-t border-slate-100 pt-1">
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 setIsOpen(false);
-                onLogout();
-                navigate(ROUTES.LOGIN);
+                await onLogout?.();
+                navigate(ROUTES.LOGIN, { replace: true });
               }}
               className="w-full text-left px-3.5 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50/80 flex items-center gap-2.5 transition-colors cursor-pointer"
             >

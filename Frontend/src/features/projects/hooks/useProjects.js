@@ -15,6 +15,7 @@ import {
 } from "../store/projectSlice.js";
 import { projectService } from "../services/project.service.js";
 import { showToast, extractErrorMessage } from "../../../shared/utils/toast.js";
+import { onSessionReset } from "../../../shared/api/sessionEvents.js";
 
 // Global cache and request deduplication state for projects
 let inFlightProjectsPromise = null;
@@ -25,6 +26,8 @@ export const clearProjectsCache = () => {
   inFlightProjectsPromise = null;
   lastProjectsFetchTimestamp = 0;
 };
+
+onSessionReset(clearProjectsCache);
 
 /**
  * Feature Hook: useProjects

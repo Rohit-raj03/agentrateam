@@ -70,7 +70,7 @@ export const ProfilePage = () => {
               type="button"
               onClick={saveChanges}
               disabled={isSaving}
-              className="text-xs font-semibold rounded-2xl bg-primary hover:bg-primary-hover text-white shadow-md shadow-indigo-200"
+              className="text-xs font-semibold rounded-2xl bg-primary hover:bg-primary-hover text-white shadow-md shadow-primary/20"
             >
               {isSaving ? (
                 <span className="flex items-center gap-1.5">

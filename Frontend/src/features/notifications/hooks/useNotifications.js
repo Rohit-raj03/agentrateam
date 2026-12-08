@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { notificationService } from "../services/notification.service.js";
+import { onSessionReset } from "../../../shared/api/sessionEvents.js";
 
 let sharedNotificationsList = [];
 let sharedUnreadCount = 0;
@@ -34,6 +35,8 @@ export const clearNotificationsCache = () => {
   inFlightLogsPromise = null;
   notifyNotificationListeners();
 };
+
+onSessionReset(clearNotificationsCache);
 
 /**
  * Feature Hook: useNotifications

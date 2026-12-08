@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { teamService } from "../services/team.service.js";
 import { showToast } from "../../../shared/utils/toast.js";
+import { onSessionReset } from "../../../shared/api/sessionEvents.js";
 
 let sharedMembersList = [];
 const listeners = new Set();
@@ -18,6 +19,8 @@ export const clearTeamCache = () => {
   inFlightTeamPromise = null;
   notifyListeners();
 };
+
+onSessionReset(clearTeamCache);
 
 /**
  * Feature Hook: useTeam

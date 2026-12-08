@@ -13,6 +13,7 @@ import {
 } from "../store/taskSlice.js";
 import { taskService } from "../services/task.service.js";
 import { showToast, extractErrorMessage } from "../../../shared/utils/toast.js";
+import { onSessionReset } from "../../../shared/api/sessionEvents.js";
 
 // Global cache and request deduplication state
 let inFlightTasksPromise = null;
@@ -23,6 +24,8 @@ export const clearTasksCache = () => {
   inFlightTasksPromise = null;
   lastTasksFetchTimestamp = 0;
 };
+
+onSessionReset(clearTasksCache);
 
 export function useTasks(options = {}) {
   const { autoFetch = true } = options;

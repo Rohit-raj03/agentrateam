@@ -25,6 +25,7 @@ import { useProjects } from '../../projects/hooks/useProjects.js';
 import { useTasks } from '../../tasks/hooks/useTasks.js';
 import { showToast as showAppToast } from '../../../shared/utils/toast.js';
 import { formatDateForInput } from '../../../shared/utils/formatDate.js';
+import { onSessionReset } from '../../../shared/api/sessionEvents.js';
 
 let inFlightAdminPromise = null;
 let lastAdminFetchTimestamp = 0;
@@ -34,6 +35,8 @@ export const clearAdminCache = () => {
   inFlightAdminPromise = null;
   lastAdminFetchTimestamp = 0;
 };
+
+onSessionReset(clearAdminCache);
 
 const normalizeUser = (u) => {
   if (!u) return null;
