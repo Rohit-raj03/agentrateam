@@ -13,6 +13,7 @@ import { dashboardService } from "../../../features/dashboard/services/dashboard
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { ROUTES } from "../../constants/routes.js";
+import { BRAND } from "../../constants/branding.js";
 import { Avatar } from "../ui/Avatar.jsx";
 import { openTaskOverview } from "../../../features/tasks/store/taskSlice.js";
 
@@ -125,7 +126,7 @@ export const Navbar = ({ onToggleSidebar }) => {
         </button>
 
         <img
-          src="/CloudAgentra_logo.png"
+          src={BRAND.PRODUCT_LOGO_PATH}
           alt="ZYRA"
           className="w-9 h-9 object-contain drop-shadow-sm cursor-pointer transition-transform hover:scale-105"
           onClick={() => navigate(ROUTES.DASHBOARD)}
@@ -144,13 +145,13 @@ export const Navbar = ({ onToggleSidebar }) => {
             value={search}
             onFocus={() => search.trim() && setIsSearchOpen(true)}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-5 pr-11 py-2.5 bg-[#F4F7FB] text-xs font-medium text-slate-800 rounded-full border border-transparent focus:border-indigo-300 focus:bg-white focus:outline-none transition-all placeholder:text-slate-400"
+            className="w-full pl-5 pr-11 py-2.5 bg-[#F4F7FB] text-xs font-medium text-slate-800 rounded-full border border-transparent focus:border-primary/40 focus:bg-white focus:outline-none focus:ring-3 focus:ring-primary/15 transition-all placeholder:text-slate-400"
           />
           <button
             type="button"
             aria-label="Search"
             onClick={() => search.trim() && setIsSearchOpen(true)}
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-indigo-600 transition-colors"
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary transition-colors"
           >
             {isSearching ? (
               <Loader2 size={16} className="animate-spin text-primary" />

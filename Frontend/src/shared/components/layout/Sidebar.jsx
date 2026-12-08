@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { ROUTES } from "../../constants/routes.js";
+import { BRAND } from "../../constants/branding.js";
 import { storage } from "../../utils/localStorage.js";
 
 /**
@@ -89,7 +90,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
                 className="flex items-center gap-3 cursor-pointer min-w-0 group"
               >
                 <img
-                  src="/CloudAgentra_logo.png"
+                  src={BRAND.PRODUCT_LOGO_PATH}
                   alt="ZYRA"
                   className="w-9 h-9 object-contain shrink-0 drop-shadow-xs transition-transform group-hover:scale-105"
                 />
@@ -202,7 +203,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
               title="ZYRA"
             >
               <img
-                src="/CloudAgentra_logo.png"
+                src={BRAND.PRODUCT_LOGO_PATH}
                 alt="ZYRA"
                 className="w-9 h-9 object-contain drop-shadow-xs transition-transform group-hover:scale-105"
               />
@@ -213,7 +214,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
               className="flex items-center gap-3 cursor-pointer min-w-0 group"
             >
               <img
-                src="/CloudAgentra_logo.png"
+                src={BRAND.PRODUCT_LOGO_PATH}
                 alt="ZYRA"
                 className="w-9 h-9 object-contain shrink-0 drop-shadow-xs transition-transform group-hover:scale-105"
               />

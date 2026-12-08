@@ -13,7 +13,7 @@ export const BRAND = Object.freeze({
     "ZYRA is a collaborative project management, task tracking, and team execution workspace by CloudAgentra.",
   PRODUCT_URL: "https://zyra.cloudagentra.com/",
   PRODUCT_DOMAIN: "zyra.cloudagentra.com",
-  PRODUCT_LOGO_PATH: "/CloudAgentra_logo.png",
+  PRODUCT_LOGO_PATH: "/CloudAgentraLogo.svg",
   PRODUCT_ATTRIBUTION: "ZYRA — A product by CloudAgentra",
   PRODUCT_SHORT_ATTRIBUTION: "A product by CloudAgentra",
 
@@ -21,7 +21,7 @@ export const BRAND = Object.freeze({
   COMPANY_NAME: "CloudAgentra",
   COMPANY_URL: "https://cloudagentra.com/",
   COMPANY_DOMAIN: "cloudagentra.com",
-  AUTH_LOGO_PATH: "/CloudAgentra_logo.png",
+  AUTH_LOGO_PATH: "/CloudAgentraLogo.svg",
   AUTH_FOOTER: "Powered by CloudAgentra",
   SUPPORT_EMAIL: "support@cloudagentra.com",
   COPYRIGHT_OWNER: "CloudAgentra",
