@@ -1,5 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit';
 import { storage } from '../../../shared/utils/localStorage.js';
+import { clearClientAuthStorage } from '../../../shared/api/sessionEvents.js';
 
 const initialUser = storage.get('auth_user', null);
 
@@ -84,12 +85,9 @@ const authSlice = createSlice({
       state.user = null;
       state.isAuthenticated = false;
       state.authChecked = true;
+      state.loading = false;
       state.error = null;
-      storage.remove('auth_user');
-      storage.remove('agentrazira');
-      storage.remove('user_settings_notifications');
-      storage.remove('auth_token');
-      storage.remove('auth_refresh_token');
+      clearClientAuthStorage();
     },
   },
 });

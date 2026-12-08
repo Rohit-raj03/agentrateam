@@ -11,6 +11,7 @@ import {
 import { ROUTES } from "../../../shared/constants/routes.js";
 import { GoogleLoginButton } from "./GoogleLoginButton.jsx";
 import { AuthFormAlert } from "./AuthFormAlert.jsx";
+import { AuthDivider } from "./AuthCardLayout.jsx";
 
 export const RegisterForm = () => {
   const [values, setValues] = useState({
@@ -23,21 +24,32 @@ export const RegisterForm = () => {
   const navigate = useNavigate();
 
   const handleChange = (e) => {
-    setValues((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    setValues((prev) => ({ ...prev, [name]: value }));
+    if (errors[name] || errors.form) {
+      setErrors((prev) => ({ ...prev, [name]: undefined, form: undefined }));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+
     const validationErrors = validateRegister(values);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
+
     setErrors({});
     try {
-      const res = await register(values);
+      const res = await register({
+        name: values.name.trim(),
+        email: values.email.trim(),
+        password: values.password,
+      });
       if (res?.accessToken || res?.token) {
-        navigate(ROUTES.DASHBOARD);
+        navigate(ROUTES.DASHBOARD, { replace: true });
       } else {
         setErrors({
           form:
@@ -53,25 +65,26 @@ export const RegisterForm = () => {
 
   const handleGoogleSuccess = useCallback(
     async (credential) => {
+      if (loading) return;
       try {
         setErrors({});
         await loginWithGoogle(credential);
-        navigate(ROUTES.DASHBOARD);
+        navigate(ROUTES.DASHBOARD, { replace: true });
       } catch (err) {
         setErrors(
           parseAuthFormError(
             err,
-            "Google registration failed. Please try again.",
-          ),
+            "Google registration failed. Please try again."
+          )
         );
       }
     },
-    [loginWithGoogle, navigate],
+    [loading, loginWithGoogle, navigate]
   );
 
   const handleGoogleError = useCallback((err) => {
     setErrors({
-      form: err.message || "Unable to initialize Google Sign In.",
+      form: err?.message || "Unable to initialize Google Sign In.",
       isPending: false,
     });
   }, []);
@@ -80,40 +93,45 @@ export const RegisterForm = () => {
     <div className="space-y-4">
       <AuthFormAlert message={errors.form} isPending={errors.isPending} />
 
-      {/* Email / Password Registration Form */}
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
         <Input
           label="Full Name"
           name="name"
+          variant="auth"
+          autoComplete="name"
           placeholder="Alex Johnson"
           value={values.name}
           onChange={handleChange}
           icon={User}
           error={errors.name}
-          className="h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
+          disabled={loading}
         />
         <Input
           label="Email Address"
           name="email"
           type="email"
+          variant="auth"
+          autoComplete="email"
           placeholder="alex@cloudagentra.com"
           value={values.email}
           onChange={handleChange}
           icon={Mail}
           error={errors.email}
-          className="h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
+          disabled={loading}
         />
         <Input
           label="Password"
           name="password"
           type="password"
+          variant="auth"
+          autoComplete="new-password"
           placeholder="••••••••"
           value={values.password}
           onChange={handleChange}
           icon={Lock}
           showPasswordToggle={true}
           error={errors.password}
-          className="h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
+          disabled={loading}
         />
         <div className="pt-1">
           <Button
@@ -127,16 +145,8 @@ export const RegisterForm = () => {
         </div>
       </form>
 
-      {/* Clean Divider */}
-      <div className="flex items-center gap-3 py-1">
-        <div className="h-px flex-1 bg-slate-200" />
-        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-          Or sign up with
-        </span>
-        <div className="h-px flex-1 bg-slate-200" />
-      </div>
+      <AuthDivider label="Or sign up with" />
 
-      {/* Google OAuth Sign-Up Button at Bottom */}
       <GoogleLoginButton
         text="signup_with"
         onSuccess={handleGoogleSuccess}

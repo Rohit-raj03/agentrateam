@@ -6,6 +6,7 @@ import {
 } from "react-router-dom";
 import { ROUTES } from "./routes.js";
 import { ProtectedRoute } from "./ProtectedRoute.jsx";
+import { PublicRoute } from "./PublicRoute.jsx";
 import { MainLayout } from "../../shared/components/layout/MainLayout.jsx";
 import { PageLoadingFallback } from "../../shared/components/ui/PageLoadingFallback.jsx";
 import { RouteErrorBoundary } from "../../shared/components/ui/RouteErrorBoundary.jsx";
@@ -124,17 +125,27 @@ const withSuspense = (Component, message) => (
 const router = createBrowserRouter([
   {
     path: ROUTES.LOGIN,
-    element: withSuspense(LoginPage, "Loading login..."),
+    element: (
+      <PublicRoute>{withSuspense(LoginPage, "Loading login...")}</PublicRoute>
+    ),
     errorElement: <RouteErrorBoundary />,
   },
   {
     path: ROUTES.REGISTER,
-    element: withSuspense(RegisterPage, "Loading registration..."),
+    element: (
+      <PublicRoute>
+        {withSuspense(RegisterPage, "Loading registration...")}
+      </PublicRoute>
+    ),
     errorElement: <RouteErrorBoundary />,
   },
   {
     path: ROUTES.FORGOT_PASSWORD,
-    element: withSuspense(ForgotPasswordPage, "Loading password recovery..."),
+    element: (
+      <PublicRoute>
+        {withSuspense(ForgotPasswordPage, "Loading password recovery...")}
+      </PublicRoute>
+    ),
     errorElement: <RouteErrorBoundary />,
   },
   {

@@ -6,8 +6,13 @@ import { authService } from "../../features/auth/services/auth.service.js";
 import { ROUTES } from "../../shared/constants/routes.js";
 
 export const ProtectedRoute = ({ allowedRoles }) => {
-  const { isAuthenticated, token, authChecked, user, loading } = useAuth();
-  const isHydratingToken = isAuthenticated && !token && !authChecked;
+  const { isAuthenticated, token, authChecked, user, loading, updateProfile } =
+    useAuth();
+  const isCheckingAuth =
+    authChecked === false ||
+    (isAuthenticated && !token && authChecked !== true) ||
+    (loading && !user);
+
   const [verifying, setVerifying] = useState(false);
   const [verifiedRole, setVerifiedRole] = useState(null);
   const [verificationFailed, setVerificationFailed] = useState(false);
@@ -25,13 +30,13 @@ export const ProtectedRoute = ({ allowedRoles }) => {
   }, [allowedRoles]);
 
   const isRoleRestricted = Boolean(
-    normalizedAllowedRoles && normalizedAllowedRoles.length > 0,
+    normalizedAllowedRoles && normalizedAllowedRoles.length > 0
   );
 
   useEffect(() => {
     let isMounted = true;
 
-    if (!isRoleRestricted || !isAuthenticated || isHydratingToken) {
+    if (!isRoleRestricted || !isAuthenticated || isCheckingAuth) {
       setVerifying(false);
       return;
     }
@@ -45,18 +50,26 @@ export const ProtectedRoute = ({ allowedRoles }) => {
         if (!isMounted) return;
         const freshUser = res?.user || res?.data?.user;
         if (!freshUser || !freshUser.role) {
-          // Fail closed
           setVerificationFailed(true);
           setVerifiedRole(null);
         } else {
+          updateProfile(freshUser);
           setVerifiedRole(String(freshUser.role).toLowerCase().trim());
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!isMounted) return;
-        // Fail closed on error
-        setVerificationFailed(true);
-        setVerifiedRole(null);
+        const status = err?.status ?? err?.response?.status;
+        if (status === 401 || status === 403) {
+          setVerificationFailed(true);
+          setVerifiedRole(null);
+        } else if (user?.role) {
+          // Preserve verified local role on transient network hiccups
+          setVerifiedRole(String(user.role).toLowerCase().trim());
+        } else {
+          setVerificationFailed(true);
+          setVerifiedRole(null);
+        }
       })
       .finally(() => {
         if (isMounted) {
@@ -67,13 +80,13 @@ export const ProtectedRoute = ({ allowedRoles }) => {
     return () => {
       isMounted = false;
     };
-  }, [isRoleRestricted, isAuthenticated, isHydratingToken]);
+  }, [isRoleRestricted, isAuthenticated, isCheckingAuth, updateProfile, user?.role]);
 
-  // Wait for reload refresh-token hydration before mounting protected pages & hooks
-  if (isHydratingToken || (loading && !user)) {
+  // Wait for initial session hydration before deciding to redirect
+  if (isCheckingAuth) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-surface-page">
-        <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -87,22 +100,25 @@ export const ProtectedRoute = ({ allowedRoles }) => {
   if (isRoleRestricted && verifying) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-surface-page">
-        <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
-  const effectiveRole = verifiedRole || (user?.role || "").toLowerCase().trim();
+  const effectiveRole =
+    verifiedRole || (user?.role || "").toLowerCase().trim();
 
   // Role restricted and user does not have permission or verification failed -> fail closed
   if (
     isRoleRestricted &&
-    (verificationFailed || !verifiedRole || !normalizedAllowedRoles.includes(verifiedRole))
+    (verificationFailed ||
+      !verifiedRole ||
+      !normalizedAllowedRoles.includes(verifiedRole))
   ) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 p-4">
-        <div className="max-w-md w-full bg-white rounded-3xl border border-slate-100 shadow-sm p-6 text-center space-y-4 animate-in fade-in zoom-in-95 duration-150">
-          <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto shadow-xs">
+      <div className="min-h-screen w-full flex items-center justify-center bg-surface-page p-4">
+        <div className="max-w-md w-full bg-surface-card rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-8px_rgba(15,23,42,0.06)] p-6 text-center space-y-4 animate-in fade-in zoom-in-95 duration-150">
+          <div className="w-14 h-14 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70 flex items-center justify-center mx-auto shadow-xs">
             <ShieldAlert size={28} />
           </div>
 
@@ -133,7 +149,7 @@ export const ProtectedRoute = ({ allowedRoles }) => {
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
             <Link
               to={ROUTES.DASHBOARD}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all cursor-pointer"
+              className="t-surface-primary w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-lg text-white text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               <ArrowLeft size={14} />
               <span>Back to Dashboard</span>

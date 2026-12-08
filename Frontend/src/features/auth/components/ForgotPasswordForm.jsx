@@ -1,24 +1,18 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import {
-  Mail,
-  ArrowLeft,
-  RefreshCw,
-  Send,
-} from "lucide-react";
+import { Mail, RefreshCw, Send } from "lucide-react";
 import { Input } from "../../../shared/components/ui/Input.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { InlineAlert } from "../../../shared/components/ui/InlineAlert.jsx";
 import { AuthSuccessState } from "./AuthSuccessState.jsx";
+import { AuthBackLink } from "./AuthCardLayout.jsx";
 import { authService } from "../services/auth.service.js";
-import { ROUTES } from "../../../shared/constants/routes.js";
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { validateEmailValue } from "../validation/auth.schema.js";
 
 /**
  * Feature Component: ForgotPasswordForm
  * Layer: features/auth/components/
- * Responsibility: Complete stateful form handling password reset requests, client validation, loading spinner, security-safe success response, and error retry.
+ * Responsibility: Complete stateful form handling password reset requests, client validation,
+ * loading spinner, security-safe success response, and error retry.
  */
 export const ForgotPasswordForm = () => {
   const [email, setEmail] = useState("");
@@ -39,24 +33,14 @@ export const ForgotPasswordForm = () => {
   }, [resendTimer]);
 
   const validate = () => {
-    const trimmed = email.trim();
-    if (!trimmed) {
-      setValidationError("Please enter your email address.");
-      return false;
-    }
-    if (!EMAIL_REGEX.test(trimmed)) {
-      setValidationError(
-        "Please enter a valid email address (e.g. name@company.com).",
-      );
-      return false;
-    }
-    setValidationError("");
-    return true;
+    const emailErr = validateEmailValue(email);
+    setValidationError(emailErr);
+    return !emailErr;
   };
 
   const handleSend = async (e) => {
     e?.preventDefault();
-    if (!validate()) return;
+    if (status === "loading" || !validate()) return;
 
     setStatus("loading");
     setErrorMessage("");
@@ -64,18 +48,18 @@ export const ForgotPasswordForm = () => {
     try {
       await authService.requestPasswordReset(email.trim());
       setStatus("success");
-      setResendTimer(60); // 60s cooldown
+      setResendTimer(60);
     } catch (err) {
       setStatus("error");
       setErrorMessage(
         err.message ||
-          "Unable to connect to the reset service. Please try again.",
+          "Unable to connect to the reset service. Please try again."
       );
     }
   };
 
   const handleResend = async () => {
-    if (resendTimer > 0) return;
+    if (resendTimer > 0 || status === "loading") return;
     setStatus("loading");
     try {
       await authService.requestPasswordReset(email.trim());
@@ -85,7 +69,7 @@ export const ForgotPasswordForm = () => {
       setStatus("error");
       setErrorMessage(
         err.message ||
-          "Failed to resend reset link. Please check your network and retry.",
+          "Failed to resend reset link. Please check your network and retry."
       );
     }
   };
@@ -96,7 +80,6 @@ export const ForgotPasswordForm = () => {
     setValidationError("");
   };
 
-  // SUCCESS STATE VIEW
   if (status === "success") {
     return (
       <AuthSuccessState
@@ -128,7 +111,6 @@ export const ForgotPasswordForm = () => {
           </button>
         }
       >
-        {/* Resend Section */}
         <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-xs">
           {resendTimer > 0 ? (
             <p className="text-slate-500 font-medium">
@@ -155,7 +137,6 @@ export const ForgotPasswordForm = () => {
     );
   }
 
-  // DEFAULT / ERROR / LOADING FORM VIEW
   return (
     <form onSubmit={handleSend} className="space-y-3.5 text-left" noValidate>
       {status === "error" && (
@@ -181,6 +162,8 @@ export const ForgotPasswordForm = () => {
         id="forgot-email"
         name="email"
         type="email"
+        variant="auth"
+        autoComplete="email"
         label="Email Address"
         autoFocus
         disabled={status === "loading"}
@@ -193,10 +176,8 @@ export const ForgotPasswordForm = () => {
         }}
         icon={Mail}
         error={validationError}
-        className="h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
       />
 
-      {/* Primary Action Button: Send Reset Link */}
       <div className="pt-1">
         <Button
           type="submit"
@@ -209,19 +190,7 @@ export const ForgotPasswordForm = () => {
         </Button>
       </div>
 
-      {/* Secondary Action: Back to Login */}
-      <div className="pt-1.5 flex items-center justify-center">
-        <Link
-          to={ROUTES.LOGIN}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-primary transition-colors py-1 px-2 rounded-md group focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
-        >
-          <ArrowLeft
-            size={14}
-            className="group-hover:-translate-x-0.5 transition-transform"
-          />
-          <span>Back to Login</span>
-        </Link>
-      </div>
+      <AuthBackLink />
     </form>
   );
 };

@@ -1,5 +1,5 @@
-import { useCallback } from 'react';
-import { useSelector, useDispatch } from 'react-redux';
+import { useCallback, useRef } from "react";
+import { useSelector, useDispatch } from "react-redux";
 import {
   loginStart,
   loginSuccess,
@@ -7,22 +7,32 @@ import {
   registerSuccess,
   updateUserProfile,
   clearError,
-  setCredentials,
   setAuthChecked,
   logout as logoutAction,
-} from '../store/authSlice.js';
-import { authService } from '../services/auth.service.js';
-import { apiClient } from '../../../shared/api/apiClient.js';
-import { showToast } from '../../../shared/utils/toast.js';
-import { clearTeamCache } from '../../team/hooks/useTeam.js';
-import { clearNotificationsCache } from '../../notifications/hooks/useNotifications.js';
-import { clearTasksCache } from '../../tasks/hooks/useTasks.js';
-import { clearProjectsCache } from '../../projects/hooks/useProjects.js';
-import { clearAdminCache } from '../../admin/hooks/useAdminData.js';
+} from "../store/authSlice.js";
+import { authService } from "../services/auth.service.js";
+import {
+  clearAxiosAuthHeader,
+  refreshAccessTokenSingleFlight,
+} from "../../../shared/api/axios.js";
+import {
+  broadcastAuthEvent,
+  clearClientAuthStorage,
+  emitSessionReset,
+} from "../../../shared/api/sessionEvents.js";
+import { showToast } from "../../../shared/utils/toast.js";
+
+let activeCheckAuthPromise = null;
 
 export function useAuth() {
   const dispatch = useDispatch();
-  const { user, token, isAuthenticated, authChecked, loading, error } = useSelector((state) => state.auth);
+  const { user, token, isAuthenticated, authChecked, loading, error } =
+    useSelector((state) => state.auth);
+
+  // Keep latest token in a ref so `checkAuth` remains referentially stable
+  // across token changes (login, silent refresh, logout).
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
 
   const runAuthFlow = useCallback(
     async ({
@@ -36,6 +46,11 @@ export function useAuth() {
         dispatch(loginStart());
         const data = await serviceCall();
         dispatch(onSuccessAction(data));
+        if (data?.accessToken || data?.token) {
+          broadcastAuthEvent("LOGIN", {
+            userId: data?.user?.id || data?.user?._id || null,
+          });
+        }
         onSuccessToast();
         return data;
       } catch (err) {
@@ -55,7 +70,7 @@ export function useAuth() {
         onSuccessAction: loginSuccess,
         onSuccessToast: showToast.auth.loginSuccess,
         onErrorToast: showToast.auth.loginError,
-        fallbackErrorMsg: 'Login failed',
+        fallbackErrorMsg: "Login failed",
       }),
     [runAuthFlow]
   );
@@ -67,7 +82,7 @@ export function useAuth() {
         onSuccessAction: registerSuccess,
         onSuccessToast: showToast.auth.registerSuccess,
         onErrorToast: showToast.auth.registerError,
-        fallbackErrorMsg: 'Registration failed',
+        fallbackErrorMsg: "Registration failed",
       }),
     [runAuthFlow]
   );
@@ -79,48 +94,55 @@ export function useAuth() {
         onSuccessAction: loginSuccess,
         onSuccessToast: showToast.auth.loginSuccess,
         onErrorToast: showToast.auth.loginError,
-        fallbackErrorMsg: 'Google sign in failed',
+        fallbackErrorMsg: "Google sign in failed",
       }),
     [runAuthFlow]
   );
 
   const checkAuth = useCallback(async () => {
-    try {
-      if (!token) {
-        const response = await apiClient.post('/auth/refresh-token', {});
-        const data = response?.data || response;
-        const newAccessToken = data?.accessToken || data?.token;
-        if (newAccessToken) {
-          dispatch(
-            setCredentials({
-              accessToken: newAccessToken,
-              user: data?.user,
-            })
-          );
-          return data?.user;
+    if (activeCheckAuthPromise) {
+      return activeCheckAuthPromise;
+    }
+
+    activeCheckAuthPromise = (async () => {
+      try {
+        const activeToken = tokenRef.current;
+
+        if (!activeToken) {
+          const refreshed = await refreshAccessTokenSingleFlight();
+          return refreshed?.user || null;
+        }
+
+        const response = await authService.getCurrentUser();
+        const freshUser = response?.user || response?.data?.user;
+        if (freshUser) {
+          dispatch(updateUserProfile(freshUser));
+          return freshUser;
         }
         return null;
+      } catch (err) {
+        const status = err?.status ?? err?.response?.status;
+        if (status === 401 || status === 403 || !tokenRef.current) {
+          clearAxiosAuthHeader();
+          dispatch(logoutAction());
+          emitSessionReset();
+        }
+        return null;
+      } finally {
+        dispatch(setAuthChecked());
+        activeCheckAuthPromise = null;
       }
-      const response = await authService.getCurrentUser();
-      const freshUser = response?.user;
-      if (freshUser) {
-        dispatch(updateUserProfile(freshUser));
-        return freshUser;
-      }
-      return null;
-    } catch (err) {
-      if (err?.status === 401 || err?.response?.status === 401) {
-        dispatch(logoutAction());
-      }
-      return null;
-    } finally {
-      dispatch(setAuthChecked());
-    }
-  }, [dispatch, token]);
+    })();
 
-  const updateProfile = useCallback((updatedFields) => {
-    dispatch(updateUserProfile(updatedFields));
+    return activeCheckAuthPromise;
   }, [dispatch]);
+
+  const updateProfile = useCallback(
+    (updatedFields) => {
+      dispatch(updateUserProfile(updatedFields));
+    },
+    [dispatch]
+  );
 
   const clearAuthError = useCallback(() => {
     dispatch(clearError());
@@ -132,12 +154,11 @@ export function useAuth() {
     } catch {
       // Best-effort logout; continue client teardown
     } finally {
+      clearAxiosAuthHeader();
+      clearClientAuthStorage();
       dispatch(logoutAction());
-      clearTeamCache();
-      clearNotificationsCache();
-      clearTasksCache();
-      clearProjectsCache();
-      clearAdminCache();
+      emitSessionReset();
+      broadcastAuthEvent("LOGOUT");
       showToast.auth.logoutSuccess();
     }
   }, [dispatch]);

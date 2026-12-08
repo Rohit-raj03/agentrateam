@@ -1,13 +1,16 @@
 import React, { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Lock } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Lock } from "lucide-react";
 import { Input } from "../../shared/components/ui/Input.jsx";
 import { Button } from "../../shared/components/ui/Button.jsx";
 import { InlineAlert } from "../../shared/components/ui/InlineAlert.jsx";
-import { AuthCardLayout } from "../../features/auth/components/AuthCardLayout.jsx";
+import {
+  AuthCardLayout,
+  AuthBackLink,
+} from "../../features/auth/components/AuthCardLayout.jsx";
 import { AuthSuccessState } from "../../features/auth/components/AuthSuccessState.jsx";
 import { authService } from "../../features/auth/services/auth.service.js";
-import { ROUTES } from "../../shared/constants/routes.js";
+import { validatePasswordPair } from "../../features/auth/validation/auth.schema.js";
 import { BRAND } from "../../shared/constants/branding.js";
 
 /**
@@ -21,37 +24,42 @@ export const ResetPasswordPage = () => {
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!token) {
+    if (loading) return;
+
+    if (!token.trim()) {
       setError("Reset token is missing from URL. Please request a new link.");
       return;
     }
 
-    if (!password || password.length < 6) {
-      setError("Password must be at least 6 characters long.");
+    const pairErrors = validatePasswordPair({ password, confirmPassword });
+    if (Object.keys(pairErrors).length > 0) {
+      setFieldErrors(pairErrors);
       return;
     }
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-
+    setFieldErrors({});
     setError("");
     setLoading(true);
 
     try {
-      await authService.resetPassword({ token, newPassword: password });
+      await authService.resetPassword({
+        token: token.trim(),
+        newPassword: password,
+      });
       setSuccess(true);
-      setLoading(false);
     } catch (err) {
+      setError(
+        err.message || "Failed to reset password. Link may be expired."
+      );
+    } finally {
       setLoading(false);
-      setError(err.message || "Failed to reset password. Link may be expired.");
     }
   };
 
@@ -67,7 +75,7 @@ export const ResetPasswordPage = () => {
           primaryLabel="Proceed to Login"
         />
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
           <InlineAlert variant="error" message={error} />
 
           {!token && (
@@ -81,24 +89,45 @@ export const ResetPasswordPage = () => {
             label="New Password"
             name="password"
             type="password"
+            variant="auth"
+            autoComplete="new-password"
             placeholder="At least 6 characters"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (fieldErrors.password || error) {
+                setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                setError("");
+              }
+            }}
             icon={Lock}
             showPasswordToggle={true}
-            className="h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
+            error={fieldErrors.password}
+            disabled={loading}
           />
 
           <Input
             label="Confirm New Password"
             name="confirmPassword"
             type="password"
+            variant="auth"
+            autoComplete="new-password"
             placeholder="Repeat new password"
             value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              if (fieldErrors.confirmPassword || error) {
+                setFieldErrors((prev) => ({
+                  ...prev,
+                  confirmPassword: undefined,
+                }));
+                setError("");
+              }
+            }}
             icon={Lock}
             showPasswordToggle={true}
-            className="h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
+            error={fieldErrors.confirmPassword}
+            disabled={loading}
           />
 
           <div className="pt-1">
@@ -112,18 +141,7 @@ export const ResetPasswordPage = () => {
             </Button>
           </div>
 
-          <div className="text-center pt-1.5">
-            <Link
-              to={ROUTES.LOGIN}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-primary transition-colors py-1 px-2 rounded-md group focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
-            >
-              <ArrowLeft
-                size={14}
-                className="group-hover:-translate-x-0.5 transition-transform"
-              />
-              <span>Back to Login</span>
-            </Link>
-          </div>
+          <AuthBackLink />
         </form>
       )}
     </AuthCardLayout>

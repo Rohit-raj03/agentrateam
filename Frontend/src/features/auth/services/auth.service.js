@@ -60,12 +60,8 @@ export const authService = {
   },
 
   getCurrentUser: async () => {
-    try {
-      const response = await apiClient.get("/auth/me");
-      return response;
-    } catch (error) {
-      return null;
-    }
+    const response = await apiClient.get("/auth/me");
+    return response;
   },
 
   logout: async () => {

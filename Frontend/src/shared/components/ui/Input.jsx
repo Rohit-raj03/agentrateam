@@ -8,12 +8,14 @@ import { Eye, EyeOff, Mail, Lock, User } from "lucide-react";
  *  - Lucide icon support (Mail, User, Lock, etc.)
  *  - Auto-inferred icons based on type or name (email, password, user/username)
  *  - Password show/hide eye toggle with Lucide Eye / EyeOff
- *  - Clean error states, focus-visible ring, and full accessibility
+ *  - Variants ("default" | "auth") for consistent form sizing and inset shadow
+ *  - Clean error states, focus rings (--color-primary), and accessibility
  */
 export const Input = ({
   label,
   error,
   type = "text",
+  variant = "default",
   className = "",
   containerClassName = "",
   id,
@@ -24,7 +26,6 @@ export const Input = ({
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const inputId = id || props.name;
-  const errorId = error && inputId ? `${inputId}-error` : undefined;
   const isPassword = type === "password";
   const effectiveType = isPassword ? (showPassword ? "text" : "password") : type;
 
@@ -57,6 +58,11 @@ export const Input = ({
     return <IconComponent size={16} className="text-slate-400" />;
   };
 
+  const variantClasses =
+    variant === "auth"
+      ? "h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
+      : "py-2.5 rounded-xl";
+
   return (
     <div className={`w-full space-y-1.5 ${containerClassName}`}>
       {label && (
@@ -78,17 +84,15 @@ export const Input = ({
         <input
           id={inputId}
           type={effectiveType}
-          aria-invalid={Boolean(error)}
-          aria-describedby={errorId}
           className={`w-full ${
             hasLeftIcon ? "pl-10" : "pl-3.5"
           } ${
             hasRightElement ? "pr-10" : "pr-3.5"
-          } py-2.5 rounded-lg border ${
+          } ${variantClasses} border ${
             error
-              ? "border-rose-400 focus:border-rose-500 focus-visible:ring-rose-500/30"
-              : "border-slate-200 focus:border-primary focus-visible:ring-primary/30"
-          } bg-white text-slate-900 text-sm placeholder-slate-400 focus-visible:outline-none focus-visible:ring-3 transition-all ${className}`}
+              ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+              : "border-slate-200 focus:border-primary focus:ring-primary/25"
+          } bg-white text-slate-900 text-sm placeholder-slate-400 focus:outline-none focus:ring-3 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed transition-all ${className}`}
           {...props}
         />
 
@@ -97,7 +101,7 @@ export const Input = ({
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute right-3 text-slate-400 hover:text-slate-600 rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 transition-colors p-1 flex items-center justify-center cursor-pointer z-10"
+            className="absolute right-3 text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 rounded-md transition-colors p-1 flex items-center justify-center cursor-pointer z-10"
           >
             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
@@ -108,15 +112,7 @@ export const Input = ({
         ) : null}
       </div>
 
-      {error && (
-        <p
-          id={errorId}
-          role="alert"
-          className="text-xs text-rose-600 font-medium"
-        >
-          {error}
-        </p>
-      )}
+      {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}
     </div>
   );
 };
