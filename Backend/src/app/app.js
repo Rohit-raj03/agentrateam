@@ -32,25 +32,33 @@ app.use(helmet());
 const isProduction =
   process.env.NODE_ENV === "production" || config.NODE_ENV === "production";
 
-// Configure allowed origins based on CLIENT_URL from config and localhost in dev
+const parseOrigins = (raw) =>
+  String(raw || "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+
+// Configure allowed origins based on CLIENT_URL / CORS_ORIGINS from config and localhost in dev
 const allowedOrigins = [
-  config.CLIENT_URL?.replace(/\/+$/, ""),
-  ...(!isProduction ? [config.LOCAL_CLIENT_URL || "http://localhost:5173"] : []),
-].filter(Boolean);
+  ...parseOrigins(config.CLIENT_URL),
+  ...parseOrigins(config.CORS_ORIGINS),
+  ...(!isProduction
+    ? parseOrigins(config.LOCAL_CLIENT_URL || "http://localhost:5173")
+    : []),
+];
 
 const uniqueAllowedOrigins = [...new Set(allowedOrigins)];
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (
-        !origin ||
-        uniqueAllowedOrigins.includes(origin) ||
-        uniqueAllowedOrigins.includes(origin.replace(/\/+$/, ""))
-      ) {
+      const normalizedOrigin = origin ? origin.replace(/\/+$/, "") : "";
+      if (!origin || uniqueAllowedOrigins.includes(normalizedOrigin)) {
         callback(null, true);
       } else {
-        callback(new Error(`CORS blocked for origin: ${origin}`));
+        const corsError = new Error(`CORS blocked for origin: ${origin}`);
+        corsError.statusCode = 403;
+        callback(corsError);
       }
     },
     credentials: true,

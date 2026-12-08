@@ -73,12 +73,20 @@ export const createRateLimiter = ({
   };
 };
 
-// Standard limiter for authentication endpoints: 20 requests per 15 minutes
+// Standard limiter for authentication endpoints: 30 requests per 15 minutes
 export const authRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 30,
   message:
     "Too many authentication attempts from this IP. Please try again after 15 minutes.",
+});
+
+// Higher-ceiling limiter for token refresh endpoints to support multi-tab hydration
+export const refreshRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 90,
+  message:
+    "Too many session refresh requests from this IP. Please try again shortly.",
 });
 
 // Standard limiter for upload endpoints: 30 requests per 15 minutes
@@ -92,5 +100,6 @@ export const uploadRateLimiter = createRateLimiter({
 export default {
   createRateLimiter,
   authRateLimiter,
+  refreshRateLimiter,
   uploadRateLimiter,
 };

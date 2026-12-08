@@ -8,6 +8,17 @@ import {
 } from "../utils/generateToken.js";
 import { generateInvitationToken } from "../utils/invitationToken.js";
 import { verifyGoogleToken } from "./google-auth.service.js";
+import { AppError } from "../utils/appError.util.js";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 6;
+const MAX_PASSWORD_LENGTH = 128;
+
+const normalizeName = (name) =>
+  typeof name === "string" ? name.trim().replace(/\s+/g, " ") : "";
+
+const isValidEmail = (email) =>
+  typeof email === "string" && EMAIL_REGEX.test(email.trim());
 
 /**
  * Synchronize any pending invitation to accepted upon successful login
@@ -153,19 +164,33 @@ const createPendingSelfRegistrationInvitation = async (user, cleanEmail) => {
  * Register a new user with email and password
  */
 export const register = async ({ name, email, password, role, jobTitle }) => {
-  if (!name || !email || !password) {
-    const error = new Error("Name, email, and password are required");
-    error.statusCode = 400;
-    throw error;
+  const cleanName = normalizeName(name);
+  if (!cleanName || typeof email !== "string" || typeof password !== "string") {
+    throw new AppError("Name, email, and password are required", 400);
   }
 
   const cleanEmail = email.toLowerCase().trim();
+  if (!isValidEmail(cleanEmail)) {
+    throw new AppError("Please enter a valid email address", 400);
+  }
+
+  if (password.length < MIN_PASSWORD_LENGTH || !password.trim()) {
+    throw new AppError(
+      `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`,
+      400
+    );
+  }
+
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    throw new AppError(
+      `Password must not exceed ${MAX_PASSWORD_LENGTH} characters`,
+      400
+    );
+  }
 
   const existingUser = await UserModel.findOne({ email: cleanEmail });
   if (existingUser) {
-    const error = new Error("Email already registered");
-    error.statusCode = 409;
-    throw error;
+    throw new AppError("Email already registered", 409);
   }
 
   // Security (SEC-01): Public registration always assigns standard 'member' role
@@ -175,15 +200,26 @@ export const register = async ({ name, email, password, role, jobTitle }) => {
   const isInvited = await checkIsUserInvited(cleanEmail);
   const approvalStatus = isInvited ? "approved" : "pending";
 
-  const user = await UserModel.create({
-    name: name.trim(),
-    email: cleanEmail,
-    password,
-    role: userRole,
-    jobTitle: jobTitle || "Team Member",
-    isActive: true,
-    approvalStatus,
-  });
+  let user;
+  try {
+    user = await UserModel.create({
+      name: cleanName,
+      email: cleanEmail,
+      password,
+      role: userRole,
+      jobTitle:
+        typeof jobTitle === "string" && jobTitle.trim()
+          ? jobTitle.trim()
+          : "Team Member",
+      isActive: true,
+      approvalStatus,
+    });
+  } catch (err) {
+    if (err?.code === 11000) {
+      throw new AppError("Email already registered", 409);
+    }
+    throw err;
+  }
 
   if (approvalStatus === "pending") {
     await createPendingSelfRegistrationInvitation(user, cleanEmail);
@@ -203,32 +239,25 @@ export const register = async ({ name, email, password, role, jobTitle }) => {
  * Authenticate existing user with email and password
  */
 export const login = async ({ email, password }) => {
-  if (!email || !password) {
-    const error = new Error("Email and password are required");
-    error.statusCode = 400;
-    throw error;
+  if (
+    typeof email !== "string" ||
+    !email.trim() ||
+    typeof password !== "string" ||
+    !password
+  ) {
+    throw new AppError("Email and password are required", 400);
   }
 
   const cleanEmail = email.toLowerCase().trim();
   const user = await UserModel.findOne({ email: cleanEmail });
 
-  if (!user) {
-    const error = new Error("Invalid email or password");
-    error.statusCode = 401;
-    throw error;
-  }
-
-  if (!user.password && user.googleId) {
-    const error = new Error("Account was created with Google. Please sign in with Google.");
-    error.statusCode = 401;
-    throw error;
+  if (!user || (!user.password && user.googleId)) {
+    throw new AppError("Invalid email or password", 401);
   }
 
   const isPasswordValid = await user.comparePassword(password);
   if (!isPasswordValid) {
-    const error = new Error("Invalid email or password");
-    error.statusCode = 401;
-    throw error;
+    throw new AppError("Invalid email or password", 401);
   }
 
   await validateUserLoginEligibility(user, cleanEmail);
@@ -321,17 +350,32 @@ export const refreshSession = async (incomingRefreshToken) => {
   const userId = decoded.userId || decoded.id;
   const user = await UserModel.findById(userId);
 
-  if (!user || !user.isActive) {
-    const error = new Error("Session expired or user inactive");
-    error.statusCode = 401;
-    throw error;
+  if (
+    !user ||
+    !user.isActive ||
+    user.approvalStatus === "pending" ||
+    user.approvalStatus === "revoked"
+  ) {
+    throw new AppError("Session expired or user inactive", 401);
+  }
+
+  if (
+    decoded.tokenVersion !== undefined &&
+    decoded.tokenVersion !== (user.tokenVersion || 0)
+  ) {
+    throw new AppError(
+      "Session invalidated due to password change. Please sign in again.",
+      401,
+      "TOKEN_REVOKED"
+    );
   }
 
   // Reject empty/missing user.refreshToken
   if (!user.refreshToken) {
-    const error = new Error("Invalid or revoked refresh token. Please sign in again.");
-    error.statusCode = 401;
-    throw error;
+    throw new AppError(
+      "Invalid or revoked refresh token. Please sign in again.",
+      401
+    );
   }
 
   const incomingHash = hashRefreshToken(incomingRefreshToken);

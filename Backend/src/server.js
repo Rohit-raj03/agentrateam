@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import app from "./app/app.js";
-import config from "./config/config.js";
+import config, { validateConfig } from "./config/config.js";
 import connectDB from "./config/db.js";
 import { verifyTransporter } from "./services/email.service.js";
 
@@ -42,6 +42,7 @@ process.on("uncaughtException", (err) => {
 
 const startServer = async () => {
   try {
+    validateConfig();
     await connectDB();
 
     // Diagnostic SMTP connection check during startup

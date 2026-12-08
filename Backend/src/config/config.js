@@ -15,6 +15,10 @@ export const config = {
   LOCAL_CLIENT_URL: process.env.LOCAL_CLIENT_URL
     ? process.env.LOCAL_CLIENT_URL.trim().replace(/\/+$/, "")
     : "http://localhost:5173",
+  CORS_ORIGINS: process.env.CORS_ORIGINS || "",
+  COOKIE_DOMAIN: process.env.COOKIE_DOMAIN
+    ? process.env.COOKIE_DOMAIN.trim()
+    : undefined,
   IMAGEKIT_PRIVATE_KEY: process.env.IMAGEKIT_PRIVATE_KEY,
   IMAGEKIT_PUBLIC_KEY: process.env.IMAGEKIT_PUBLIC_KEY,
   IMAGEKIT_URL_ENDPOINT: process.env.IMAGEKIT_URL_ENDPOINT,
@@ -35,6 +39,36 @@ export const config = {
   SMTP_APP_PASSWORD: process.env.SMTP_APP_PASSWORD || process.env.SMTP_PASS,
   RESEND_API_KEY: process.env.RESEND_API_KEY,
   INVITATION_EXPIRY_HOURS: Number(process.env.INVITATION_EXPIRY_HOURS) || 48,
+};
+
+/**
+ * Validate critical runtime secrets and configuration on server startup.
+ * Fails fast before accepting requests if JWT secrets or DB URI are absent.
+ */
+export const validateConfig = () => {
+  const missing = [];
+  if (!config.MONGO_URI) missing.push("MONGO_URI");
+  if (!config.ACCESS_TOKEN_SECRET) missing.push("ACCESS_TOKEN_SECRET");
+  if (!config.REFRESH_TOKEN_SECRET) missing.push("REFRESH_TOKEN_SECRET");
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required environment configuration: ${missing.join(", ")}`
+    );
+  }
+
+  if (config.NODE_ENV === "production") {
+    if (String(config.ACCESS_TOKEN_SECRET).length < 32) {
+      console.warn(
+        "[Security Warning] ACCESS_TOKEN_SECRET is shorter than 32 characters in production."
+      );
+    }
+    if (String(config.REFRESH_TOKEN_SECRET).length < 32) {
+      console.warn(
+        "[Security Warning] REFRESH_TOKEN_SECRET is shorter than 32 characters in production."
+      );
+    }
+  }
 };
 
 export default config;

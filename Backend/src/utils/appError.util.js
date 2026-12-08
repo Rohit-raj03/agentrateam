@@ -14,8 +14,14 @@ export class AppError extends Error {
 
 /**
  * Wrap async Express route handlers and forward rejections to error middleware.
+ * Falls back to rethrowing if invoked directly in unit tests without `next`.
  */
 export const asyncHandler = (fn) => (req, res, next) =>
-  Promise.resolve(fn(req, res, next)).catch(next);
+  Promise.resolve(fn(req, res, next)).catch((err) => {
+    if (typeof next === "function") {
+      return next(err);
+    }
+    throw err;
+  });
 
 export default { AppError, asyncHandler };

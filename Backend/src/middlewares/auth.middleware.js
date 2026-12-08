@@ -45,8 +45,10 @@ export const protect = async (req, res, next) => {
       });
     }
 
-    // Attach user to request (excluding password and refreshToken)
-    const user = await UserModel.findById(userId).select("-password -refreshToken");
+    // Attach user to request (excluding password, refreshToken, and reset tokens)
+    const user = await UserModel.findById(userId).select(
+      "-password -refreshToken -resetPasswordToken -resetPasswordExpires"
+    );
 
     if (!user) {
       return res.status(401).json({

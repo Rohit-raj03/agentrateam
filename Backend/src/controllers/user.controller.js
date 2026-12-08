@@ -19,7 +19,9 @@ import {
  */
 export const getUserProfile = async (req, res) => {
   try {
-    const user = await UserModel.findById(req.user._id).select("-password");
+    const user = await UserModel.findById(req.user._id).select(
+      "-password -refreshToken -resetPasswordToken -resetPasswordExpires"
+    );
 
     if (!user) {
       return res.status(404).json({
@@ -296,19 +298,31 @@ export const getUserById = async (req, res) => {
  */
 export const changePassword = async (req, res) => {
   try {
-    const { currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body ?? {};
 
-    if (!currentPassword || !newPassword) {
+    if (
+      typeof currentPassword !== "string" ||
+      !currentPassword ||
+      typeof newPassword !== "string" ||
+      !newPassword
+    ) {
       return res.status(400).json({
         success: false,
         message: "Current password and new password are required",
       });
     }
 
-    if (newPassword.length < 6) {
+    if (newPassword.length < 6 || !newPassword.trim()) {
       return res.status(400).json({
         success: false,
         message: "New password must be at least 6 characters long",
+      });
+    }
+
+    if (newPassword.length > 128) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must not exceed 128 characters",
       });
     }
 

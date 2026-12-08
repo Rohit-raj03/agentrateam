@@ -160,7 +160,7 @@ export const getAllAdminUsers = async (req, res) => {
     const [total, users] = await Promise.all([
       UserModel.countDocuments(query),
       UserModel.find(query)
-        .select("-password")
+        .select("-password -refreshToken -resetPasswordToken -resetPasswordExpires")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limitNum),
@@ -914,7 +914,9 @@ export const getUserWorkOverview = async (req, res) => {
       });
     }
 
-    const targetUser = await UserModel.findById(id).select("-password");
+    const targetUser = await UserModel.findById(id).select(
+      "-password -refreshToken -resetPasswordToken -resetPasswordExpires"
+    );
     if (!targetUser) {
       return res.status(404).json({
         success: false,

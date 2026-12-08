@@ -13,7 +13,6 @@ export const generateAccessToken = (user, role = "member") => {
       ? user._id.toString()
       : user?.toString?.() || user;
   const userRole = typeof user === "object" && user?.role ? user.role : role;
-  const userEmail = typeof user === "object" && user?.email ? user.email : undefined;
 
   const secret = config?.ACCESS_TOKEN_SECRET || process.env.ACCESS_TOKEN_SECRET;
   if (!secret) {
@@ -30,7 +29,6 @@ export const generateAccessToken = (user, role = "member") => {
     id: userId,
     role: userRole,
     tokenVersion,
-    ...(userEmail && { email: userEmail }),
   };
 
   return jwt.sign(payload, secret, {
@@ -51,6 +49,10 @@ export const generateRefreshToken = (user, role = "member") => {
       ? user._id.toString()
       : user?.toString?.() || user;
   const userRole = typeof user === "object" && user?.role ? user.role : role;
+  const tokenVersion =
+    typeof user === "object" && user?.tokenVersion !== undefined
+      ? user.tokenVersion
+      : 0;
 
   const secret = config?.REFRESH_TOKEN_SECRET || process.env.REFRESH_TOKEN_SECRET;
   if (!secret) {
@@ -62,6 +64,7 @@ export const generateRefreshToken = (user, role = "member") => {
       userId,
       id: userId,
       role: userRole,
+      tokenVersion,
     },
     secret,
     {
@@ -93,36 +96,36 @@ export const generateTokens = generateAccessAndRefreshTokens;
  */
 export const generateToken = generateAccessToken;
 
+const getBaseRefreshCookieOptions = () => {
+  const isProduction =
+    config?.NODE_ENV === "production" || process.env.NODE_ENV === "production";
+  const cookieDomain =
+    (config?.COOKIE_DOMAIN || process.env.COOKIE_DOMAIN || "").trim() ||
+    undefined;
+
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    path: "/",
+    ...(cookieDomain ? { domain: cookieDomain } : {}),
+  };
+};
+
 /**
  * Standard HTTP-only cookie configuration for Refresh Tokens
  */
-export const getRefreshTokenCookieOptions = () => {
-  const isProduction =
-    config?.NODE_ENV === "production" || process.env.NODE_ENV === "production";
-
-  return {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? "none" : "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in milliseconds
-    path: "/",
-  };
-};
+export const getRefreshTokenCookieOptions = () => ({
+  ...getBaseRefreshCookieOptions(),
+  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in milliseconds
+});
 
 /**
- * Cookie options for clearing refresh tokens (omits maxAge to satisfy Express v5 standards)
+ * Cookie options for clearing refresh tokens (exact attribute match with setCookie, omitting maxAge)
  */
-export const getRefreshTokenClearCookieOptions = () => {
-  const isProduction =
-    config?.NODE_ENV === "production" || process.env.NODE_ENV === "production";
-
-  return {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? "none" : "lax",
-    path: "/",
-  };
-};
+export const getRefreshTokenClearCookieOptions = () => ({
+  ...getBaseRefreshCookieOptions(),
+});
 
 /**
  * Verify Access Token
