@@ -1,6 +1,10 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useAuth } from '../../auth/hooks/useAuth.js';
 import { profileService } from '../services/profile.service.js';
+import {
+  DEFAULT_TIMEZONE,
+  normalizeTimezone,
+} from '../../../shared/constants/timezones.js';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
@@ -26,7 +30,7 @@ export function useProfile() {
     jobDescription: u?.jobDescription || '',
     bio: u?.bio || '',
     location: u?.location || 'Remote',
-    timeZone: u?.timezone || 'UTC (GMT+0:00)',
+    timeZone: normalizeTimezone(u?.timezone) || DEFAULT_TIMEZONE,
     emailVerified: u?.isEmailVerified !== undefined ? Boolean(u.isEmailVerified) : false,
     twoFactorEnabled: Boolean(u?.twoFactorEnabled),
   });
@@ -234,7 +238,7 @@ export function useProfile() {
         bio: formData.bio.trim(),
         phone: formData.phoneNumber.trim(),
         location: formData.location.trim(),
-        timezone: formData.timeZone,
+        timezone: normalizeTimezone(formData.timeZone) || DEFAULT_TIMEZONE,
         twoFactorEnabled: formData.twoFactorEnabled,
       };
 

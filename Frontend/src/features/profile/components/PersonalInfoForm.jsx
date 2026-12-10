@@ -15,19 +15,11 @@ import {
   DEPARTMENT_OPTIONS,
   getJobTitles,
 } from "../../admin/constants/departments.js";
-
-const getTimezoneOptions = (currentTz) => {
-  let zones = [];
-  try {
-    if (typeof Intl !== "undefined" && typeof Intl.supportedValuesOf === "function") {
-      zones = Intl.supportedValuesOf("timeZone");
-    }
-  } catch {
-    zones = [];
-  }
-  const base = zones.length > 0 ? zones : ["UTC"];
-  return currentTz && !base.includes(currentTz) ? [currentTz, ...base] : base;
-};
+import {
+  DEFAULT_TIMEZONE,
+  getTimezoneOptions,
+  normalizeTimezone,
+} from "../../../shared/constants/timezones.js";
 
 /**
  * Feature Component: PersonalInfoForm
@@ -35,7 +27,8 @@ const getTimezoneOptions = (currentTz) => {
  * Responsibility: Renders editable input fields for personal information (Name, Username, Email, Phone, Department, Job Title, Bio, Location, Time Zone).
  */
 export const PersonalInfoForm = ({ formData, errors, onChange }) => {
-  const timezones = getTimezoneOptions(formData.timezone);
+  const timezones = getTimezoneOptions(formData.timeZone);
+  const selectedTimezone = normalizeTimezone(formData.timeZone) || DEFAULT_TIMEZONE;
 
   const currentJobTitles = getJobTitles(formData.department);
   const hasCustomJobTitle =
@@ -303,13 +296,13 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               <Globe size={16} />
             </div>
             <select
-              value={formData.timeZone}
+              value={selectedTimezone}
               onChange={(e) => onChange("timeZone", e.target.value)}
               className="w-full pl-10 pr-8 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer"
             >
               {timezones.map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz}
+                <option key={tz.value} value={tz.value}>
+                  {tz.label}
                 </option>
               ))}
             </select>
