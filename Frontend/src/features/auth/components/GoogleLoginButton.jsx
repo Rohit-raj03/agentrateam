@@ -114,14 +114,14 @@ export const GoogleLoginButton = ({
     <div
       ref={containerRef}
       className={`group relative w-full h-10 overflow-hidden select-none transition-all ${borderRadius} ${
-        disabled || !hasClientId ? "opacity-50 pointer-events-none" : ""
+        disabled || !hasClientId ? "opacity-55 pointer-events-none" : ""
       }`}
     >
       <div
         className={`w-full h-full flex items-center justify-center gap-2.5 px-4 text-sm font-medium border transition-colors pointer-events-none ${borderRadius} ${
           !hasClientId
             ? "border-dashed border-slate-200 bg-slate-50 text-xs text-slate-400"
-            : "border-slate-300 bg-white text-slate-700 group-hover:bg-slate-50"
+            : "border-slate-200/80 bg-white text-slate-700 group-hover:bg-slate-50"
         } ${className}`}
       >
         {hasClientId && isReady && (
