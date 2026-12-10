@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Mail, RefreshCw, Ban, Calendar, Loader2, Search, UserCheck } from "lucide-react";
 import { InvitationStatusBadge } from "./InvitationStatusBadge.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
@@ -22,6 +22,22 @@ export const InvitationTable = ({
 }) => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [pendingAction, setPendingAction] = useState(null);
+  const pendingActionRef = useRef(null);
+
+  // Track exactly which row action was clicked so only that button spins,
+  // while every other action stays disabled until the API call settles.
+  const runRowAction = async (type, handler, id) => {
+    if (!handler || pendingActionRef.current) return;
+    pendingActionRef.current = { id, type };
+    setPendingAction({ id, type });
+    try {
+      await handler(id);
+    } finally {
+      pendingActionRef.current = null;
+      setPendingAction(null);
+    }
+  };
 
   const filtered = invitations.filter((inv) => {
     const matchesStatus =
@@ -112,9 +128,16 @@ export const InvitationTable = ({
               </tr>
             ) : (
               filtered.map((inv) => {
-                const isActionLoading = actionLoadingId === inv._id;
+                const actionsDisabled =
+                  Boolean(actionLoadingId) || Boolean(pendingAction);
+                const activeActionType =
+                  pendingAction?.id === inv._id ? pendingAction.type : null;
                 const isPending = inv.status === "pending";
                 const isAccepted = inv.status === "accepted";
+                const isSelfRegistered =
+                  Boolean(inv.userId) &&
+                  Boolean(inv.invitedBy?._id) &&
+                  String(inv.invitedBy._id) === String(inv.userId);
                 const canManageRow =
                   !restrictToMemberActions ||
                   String(inv.role || "member").toLowerCase() === "member";
@@ -178,12 +201,18 @@ export const InvitationTable = ({
                     <td className="px-5 py-3.5 text-xs text-slate-600">
                       <div className="flex items-center gap-2">
                         <Avatar
-                          src={inv.invitedBy?.avatar}
-                          name={inv.invitedBy?.name || "Administrator"}
+                          src={isSelfRegistered ? null : inv.invitedBy?.avatar}
+                          name={
+                            isSelfRegistered
+                              ? "Self"
+                              : inv.invitedBy?.name || "Administrator"
+                          }
                           size="xs"
                         />
                         <span className="truncate max-w-[120px]">
-                          {inv.invitedBy?.name || "Administrator"}
+                          {isSelfRegistered
+                            ? "Self"
+                            : inv.invitedBy?.name || "Administrator"}
                         </span>
                       </div>
                     </td>
@@ -201,12 +230,12 @@ export const InvitationTable = ({
                         {isPending && onApprove && (
                           <button
                             type="button"
-                            onClick={() => onApprove(inv._id)}
-                            disabled={isActionLoading}
+                            onClick={() => runRowAction("approve", onApprove, inv._id)}
+                            disabled={actionsDisabled}
                             title="Approve & activate invitation"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors font-semibold text-[11px] cursor-pointer disabled:opacity-40"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors font-semibold text-[11px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                           >
-                            {isActionLoading ? (
+                            {activeActionType === "approve" ? (
                               <Loader2 size={13} className="animate-spin text-emerald-600" />
                             ) : (
                               <UserCheck size={13} className="text-emerald-600" />
@@ -219,12 +248,12 @@ export const InvitationTable = ({
                         {!isAccepted && onResend && (
                           <button
                             type="button"
-                            onClick={() => onResend(inv._id)}
-                            disabled={isActionLoading}
+                            onClick={() => runRowAction("resend", onResend, inv._id)}
+                            disabled={actionsDisabled}
                             title="Resend invitation with a fresh token"
-                            className="p-1.5 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-40 cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
-                            {isActionLoading ? (
+                            {activeActionType === "resend" ? (
                               <Loader2 size={16} className="animate-spin text-indigo-600" />
                             ) : (
                               <RefreshCw size={15} />
@@ -236,12 +265,12 @@ export const InvitationTable = ({
                         {isPending && onRevoke && (
                           <button
                             type="button"
-                            onClick={() => onRevoke(inv._id)}
-                            disabled={isActionLoading}
+                            onClick={() => runRowAction("revoke", onRevoke, inv._id)}
+                            disabled={actionsDisabled}
                             title="Revoke invitation"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40 cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
-                            {isActionLoading ? (
+                            {activeActionType === "revoke" ? (
                               <Loader2 size={15} className="animate-spin text-rose-600" />
                             ) : (
                               <Ban size={15} />
