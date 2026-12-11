@@ -38,7 +38,11 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="app-splash" role="status" aria-label="Loading ZYRA" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#f8fafc">
+        <img src="/cloudagentraloader.svg" alt="" aria-hidden="true" style="width:clamp(72px,15vw,96px);height:clamp(72px,15vw,96px)" />
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
