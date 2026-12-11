@@ -1,0 +1,330 @@
+/* =========================================================
+   LIVING WEATHER SKY BACKDROP (DAY + NIGHT WEATHER VARIANTS)
+========================================================= */
+.wx-banner-widget {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.wx-banner-sky-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Desktop (>= 640px): Left edge se wide & ultra-smooth watercolor spread */
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.14) 14%,
+    rgba(0, 0, 0, 0.45) 28%,
+    rgba(0, 0, 0, 0.82) 40%,
+    #000 50%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.14) 14%,
+    rgba(0, 0, 0, 0.45) 28%,
+    rgba(0, 0, 0, 0.82) 40%,
+    #000 50%
+  );
+}
+/* Mobile (< 640px): Top edge se smooth watercolor fade */
+@media (max-width: 639px) {
+  .wx-banner-sky-wrap {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.35) 16%,
+      rgba(0, 0, 0, 0.88) 34%,
+      #000 48%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.35) 16%,
+      rgba(0, 0, 0, 0.88) 34%,
+      #000 48%
+    );
+  }
+}
+
+.wx-banner-sky {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 700ms ease-in-out;
+}
+
+/* Active Sky Mapping (Day & Night separated) */
+.wx-banner-sky-wrap[data-wx="clear"] .wx-banner-sky[data-key="clear"],
+.wx-banner-sky-wrap[data-wx="night"] .wx-banner-sky[data-key="night"],
+.wx-banner-sky-wrap[data-wx="cloudy"] .wx-banner-sky[data-key="cloudy"],
+.wx-banner-sky-wrap[data-wx="cloudy-night"]
+  .wx-banner-sky[data-key="cloudy-night"],
+.wx-banner-sky-wrap[data-wx="rain"] .wx-banner-sky[data-key="rain"],
+.wx-banner-sky-wrap[data-wx="rain-night"] .wx-banner-sky[data-key="rain-night"],
+.wx-banner-sky-wrap[data-wx="storm"] .wx-banner-sky[data-key="storm"],
+.wx-banner-sky-wrap[data-wx="storm-night"]
+  .wx-banner-sky[data-key="storm-night"] {
+  opacity: 1;
+}
+
+/* 1. Clear Day Sky */
+.wx-banner-sky[data-key="clear"] {
+  background: linear-gradient(
+    135deg,
+    rgba(67, 97, 238, 0.86) 0%,
+    #3f96fd 55%,
+    #65adff 100%
+  );
+}
+
+/* 2. Clear Night Sky (Deep Midnight Indigo + Stars) */
+.wx-banner-sky[data-key="night"] {
+  background: linear-gradient(
+    135deg,
+    rgba(15, 23, 42, 0.95) 0%,
+    #172554 55%,
+    #1e1b4b 100%
+  );
+}
+
+/* 3. Cloudy Day Sky */
+.wx-banner-sky[data-key="cloudy"] {
+  background: linear-gradient(
+    135deg,
+    rgba(78, 106, 133, 0.88) 0%,
+    #7a91a8 100%
+  );
+}
+
+/* 4. Cloudy Night Sky */
+.wx-banner-sky[data-key="cloudy-night"] {
+  background: linear-gradient(
+    135deg,
+    rgba(15, 23, 42, 0.96) 0%,
+    #1e293b 55%,
+    #334155 100%
+  );
+}
+
+/* 5. Rain Day Sky */
+.wx-banner-sky[data-key="rain"] {
+  background: linear-gradient(135deg, rgba(63, 82, 102, 0.9) 0%, #5f7388 100%);
+}
+
+/* 6. Rain Night Sky (Dark Midnight Slate + Rain Streaks) */
+.wx-banner-sky[data-key="rain-night"] {
+  background: linear-gradient(
+    135deg,
+    rgba(9, 13, 22, 0.97) 0%,
+    #0f172a 55%,
+    #1e293b 100%
+  );
+}
+
+/* 7. Storm Day Sky */
+.wx-banner-sky[data-key="storm"] {
+  background: linear-gradient(135deg, rgba(50, 59, 71, 0.94) 0%, #56616e 100%);
+}
+
+/* 8. Storm Night Sky (Pitch Dark Night + Rain + Lightning) */
+.wx-banner-sky[data-key="storm-night"] {
+  background: linear-gradient(
+    135deg,
+    rgba(6, 9, 16, 0.98) 0%,
+    #0f172a 60%,
+    #1e1b4b 100%
+  );
+}
+
+/* Twinkling Stars for Clear Night */
+.wx-banner-stars {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(
+      1.5px 1.5px at 26% 24%,
+      rgba(255, 255, 255, 0.9) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 42% 68%,
+      rgba(255, 255, 255, 0.7) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 58% 20%,
+      rgba(255, 255, 255, 0.95) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 74% 52%,
+      rgba(255, 255, 255, 0.75) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 88% 28%,
+      rgba(255, 255, 255, 0.85) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 66% 78%,
+      rgba(255, 255, 255, 0.65) 50%,
+      transparent 100%
+    );
+  animation: wx-stars-twinkle 3.5s ease-in-out infinite alternate;
+}
+@keyframes wx-stars-twinkle {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Soft Drifting Blobs */
+.wx-banner-blob {
+  position: absolute;
+  border-radius: 50%;
+  animation: wx-banner-drift 16s ease-in-out infinite alternate;
+}
+.wx-banner-blob--glow {
+  width: 180px;
+  height: 180px;
+  right: -50px;
+  bottom: -70px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 205, 125, 0.42),
+    rgba(255, 205, 125, 0) 68%
+  );
+}
+.wx-banner-blob--cool {
+  width: 200px;
+  height: 200px;
+  left: 12%;
+  top: -60px;
+  background: radial-gradient(
+    circle,
+    rgba(135, 205, 255, 0.36),
+    rgba(135, 205, 255, 0) 68%
+  );
+  animation-duration: 20s;
+  animation-direction: alternate-reverse;
+}
+.wx-banner-blob--moon {
+  width: 190px;
+  height: 190px;
+  right: -45px;
+  top: -60px;
+  background: radial-gradient(
+    circle,
+    rgba(129, 140, 248, 0.34),
+    rgba(129, 140, 248, 0) 68%
+  );
+}
+.wx-banner-blob--cloud {
+  width: 220px;
+  height: 120px;
+  right: -30px;
+  top: -20px;
+  background: radial-gradient(
+    ellipse,
+    rgba(255, 255, 255, 0.22),
+    rgba(255, 255, 255, 0) 70%
+  );
+}
+.wx-banner-blob--night-cloud {
+  width: 220px;
+  height: 120px;
+  right: -30px;
+  top: -20px;
+  background: radial-gradient(
+    ellipse,
+    rgba(148, 163, 184, 0.16),
+    rgba(148, 163, 184, 0) 70%
+  );
+}
+
+@keyframes wx-banner-drift {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(14px, -8px) scale(1.08);
+  }
+}
+
+/* Rain Streaks */
+.wx-banner-rain {
+  position: absolute;
+  inset: 0;
+}
+.wx-banner-rain > span {
+  position: absolute;
+  top: -16px;
+  left: var(--x);
+  width: 1.5px;
+  height: var(--len, 14px);
+  border-radius: 1px;
+  background: linear-gradient(
+    rgba(255, 255, 255, 0),
+    rgba(255, 255, 255, 0.52)
+  );
+  animation: wx-banner-fall 800ms linear infinite;
+  animation-delay: calc(800ms * var(--d) * -1);
+}
+@keyframes wx-banner-fall {
+  from {
+    transform: translate(0, 0) rotate(10deg);
+  }
+  to {
+    transform: translate(-24px, 110px) rotate(10deg);
+  }
+}
+
+/* Lightning Flash */
+.wx-banner-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at 75% 15%,
+    rgba(255, 255, 255, 0.58),
+    rgba(255, 255, 255, 0) 70%
+  );
+  animation: wx-banner-flash 7s ease-out infinite;
+}
+@keyframes wx-banner-flash {
+  0%,
+  86%,
+  100% {
+    opacity: 0;
+  }
+  88% {
+    opacity: 0.45;
+  }
+  89% {
+    opacity: 0.1;
+  }
+  91% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wx-banner-blob,
+  .wx-banner-rain > span,
+  .wx-banner-flash,
+  .wx-banner-stars {
+    animation: none !important;
+  }
+  .wx-banner-rain,
+  .wx-banner-flash {
+    display: none;
+  }
+}

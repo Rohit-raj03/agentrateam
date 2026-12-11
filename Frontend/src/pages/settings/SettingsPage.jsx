@@ -11,6 +11,7 @@ import { useAuth } from "../../features/auth/hooks/useAuth.js";
 import { updateUserProfile } from "../../features/auth/store/authSlice.js";
 import { apiClient } from "../../shared/api/apiClient.js";
 import { showToast } from "../../shared/utils/toast.js";
+import { useWeatherSkyBg } from "../../shared/utils/weatherSkyBg.js";
 import {
   User,
   Shield,
@@ -46,6 +47,8 @@ export const SettingsPage = () => {
   }));
 
   const [savedNotice, setSavedNotice] = useState(false);
+  // Local-only display preference: instant apply, never part of the server payload.
+  const [weatherSkyBg, setWeatherSkyBg] = useWeatherSkyBg();
 
   useEffect(() => {
     let mounted = true;
@@ -146,7 +149,7 @@ export const SettingsPage = () => {
           {/* Action Link to Profile Page */}
           <Link
             to={ROUTES.PROFILE}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-md shadow-indigo-200 transition-all hover:scale-[1.02] active:scale-98 shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-md shadow-indigo-200 transition-all hover:scale-[1.02] active:scale-98 shrink-0"
           >
             <User size={15} />
             <span>Profile Settings</span>
@@ -291,6 +294,24 @@ export const SettingsPage = () => {
                 className="w-4 h-4 rounded text-primary focus:ring-indigo-500 cursor-pointer"
               />
             </div>
+
+            <div className="flex items-center justify-between pt-4">
+              <div>
+                <h5 className="text-xs font-bold text-slate-800">
+                  Dynamic Weather Sky Background
+                </h5>
+                <p className="text-[11px] text-slate-400">
+                  Show animated day, night, and live weather sky backdrops behind
+                  the dashboard weather &amp; clock widget.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={weatherSkyBg}
+                onChange={(event) => setWeatherSkyBg(event.target.checked)}
+                className="w-4 h-4 rounded text-primary focus:ring-indigo-500 cursor-pointer"
+              />
+            </div>
           </div>
 
           <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -299,7 +320,7 @@ export const SettingsPage = () => {
             </p>
             <Button
               type="submit"
-              className="bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-2xl shadow-md shadow-indigo-200"
+              className="bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-lg shadow-md shadow-indigo-200"
             >
               Save Preferences
             </Button>
