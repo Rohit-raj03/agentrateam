@@ -1,5 +1,5 @@
 import React from "react";
-import { Loader2 } from "lucide-react";
+import { BrandLoader } from "./BrandLoader.jsx";
 
 /**
  * Shared UI Component: PageLoadingFallback
@@ -13,9 +13,7 @@ export const PageLoadingFallback = ({ message = "Loading ZYRA..." }) => {
       aria-live="polite"
     >
       <div className="flex flex-col items-center space-y-3">
-        <div className="w-12 h-12 rounded-xl bg-primary-light border border-primary-subtle flex items-center justify-center shadow-xs">
-          <Loader2 className="w-6 h-6 text-primary animate-spin" />
-        </div>
+        <BrandLoader className="w-12 h-12" />
         <div className="text-center space-y-1">
           <p className="text-xs font-semibold text-slate-600 tracking-wide">
             {message}

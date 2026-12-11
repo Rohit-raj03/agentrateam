@@ -4,6 +4,8 @@ import { ShieldAlert, ArrowLeft } from "lucide-react";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
 import { authService } from "../../features/auth/services/auth.service.js";
 import { ROUTES } from "../../shared/constants/routes.js";
+import { isAbortError } from "../../features/dashboard/utils/requestCache.js";
+import { BrandLoader } from "../../shared/components/ui/BrandLoader.jsx";
 
 export const ProtectedRoute = ({ allowedRoles }) => {
   const { isAuthenticated, token, authChecked, user, loading, updateProfile } =
@@ -35,19 +37,23 @@ export const ProtectedRoute = ({ allowedRoles }) => {
 
   useEffect(() => {
     let isMounted = true;
+    const controller = new AbortController();
 
     if (!isRoleRestricted || !isAuthenticated || isCheckingAuth) {
       setVerifying(false);
-      return;
+      return () => {
+        isMounted = false;
+        controller.abort();
+      };
     }
 
     setVerifying(true);
     setVerificationFailed(false);
 
     authService
-      .getCurrentUser()
+      .getCurrentUser({ signal: controller.signal })
       .then((res) => {
-        if (!isMounted) return;
+        if (!isMounted || controller.signal.aborted) return;
         const freshUser = res?.user || res?.data?.user;
         if (!freshUser || !freshUser.role) {
           setVerificationFailed(true);
@@ -58,7 +64,7 @@ export const ProtectedRoute = ({ allowedRoles }) => {
         }
       })
       .catch((err) => {
-        if (!isMounted) return;
+        if (!isMounted || isAbortError(err, controller.signal)) return;
         const status = err?.status ?? err?.response?.status;
         if (status === 401 || status === 403) {
           setVerificationFailed(true);
@@ -72,13 +78,14 @@ export const ProtectedRoute = ({ allowedRoles }) => {
         }
       })
       .finally(() => {
-        if (isMounted) {
+        if (isMounted && !controller.signal.aborted) {
           setVerifying(false);
         }
       });
 
     return () => {
       isMounted = false;
+      controller.abort();
     };
   }, [isRoleRestricted, isAuthenticated, isCheckingAuth, updateProfile, user?.role]);
 
@@ -86,7 +93,7 @@ export const ProtectedRoute = ({ allowedRoles }) => {
   if (isCheckingAuth) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-surface-page">
-        <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin" />
+        <BrandLoader />
       </div>
     );
   }
@@ -100,7 +107,7 @@ export const ProtectedRoute = ({ allowedRoles }) => {
   if (isRoleRestricted && verifying) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-surface-page">
-        <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin" />
+        <BrandLoader />
       </div>
     );
   }

@@ -14,6 +14,7 @@ export const BRAND = Object.freeze({
   PRODUCT_URL: "https://zyra.cloudagentra.com/",
   PRODUCT_DOMAIN: "zyra.cloudagentra.com",
   PRODUCT_LOGO_PATH: "/CloudAgentraLogo.svg",
+  PRODUCT_LOGO_LOADING: "/cloudagentraloader.svg",
   PRODUCT_ATTRIBUTION: "ZYRA — A product by CloudAgentra",
   PRODUCT_SHORT_ATTRIBUTION: "A product by CloudAgentra",
 

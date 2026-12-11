@@ -2,6 +2,7 @@ import React from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
 import { ROUTES } from "../../shared/constants/routes.js";
+import { BrandLoader } from "../../shared/components/ui/BrandLoader.jsx";
 
 /**
  * Route Guard: PublicRoute
@@ -14,7 +15,7 @@ export const PublicRoute = ({ children }) => {
   if (authChecked === false) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-surface-page">
-        <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin" />
+        <BrandLoader />
       </div>
     );
   }
